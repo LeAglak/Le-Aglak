@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Choose a new password</title>
+  <link rel="stylesheet" href="auth.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="side">
+    <span class="fl a1">&#127850;</span><span class="fl a2">&#127873;</span><span class="fl a3">&#127793;</span>
+    <b>Le'Aglak</b>
+    <h1>Choose a<br>new password.</h1>
+  </div>
+  <div class="main">
+    <form id="f">
+      <span class="badge">NEW PASSWORD</span>
+      <h2>Choose a new password</h2>
+      <label for="pw">New password (8 characters or more)</label>
+      <input id="pw" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="pw2">Repeat it</label>
+      <input id="pw2" type="password" autocomplete="new-password" minlength="8" required>
+      <button type="submit" id="go">Save password</button>
+      <p id="err" style="color:var(--red);font-weight:bold"></p>
+      <p id="ok" style="color:var(--ok);font-weight:bold"></p>
+      <p><a href="forgot.html">Ask for a new link</a> &nbsp;|&nbsp; <a href="Login.html">Log in</a></p>
+    </form>
+  </div>
+<script src="app.js"></script>
+<script>
+  var token = new URLSearchParams(location.search).get('token') || '';
+  history.replaceState(null, '', location.pathname); /* keep the token out of the address bar and history */
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var go = document.getElementById('go'), err = document.getElementById('err'), ok = document.getElementById('ok');
+    err.textContent = ''; ok.textContent = '';
+    var pw = document.getElementById('pw').value;
+    if (pw !== document.getElementById('pw2').value) { err.textContent = 'The two passwords are not the same'; return; }
+    go.disabled = true;
+    api('POST', '/api/reset', { token: token, password: pw })
+      .then(function () { ok.textContent = 'Done! Your password was changed. Taking you to log in...'; setTimeout(function () { location.href = 'Login.html'; }, 1800); })
+      .catch(function (x) { err.textContent = x.message; go.disabled = false; });
+  });
+</script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

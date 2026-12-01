@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat · Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+  <div class="navy">
+    <div class="box pagehead"><h1>Chat</h1><p>Ask the assistant, or message the business owner directly.</p></div>
+  </div>
+  <div class="box">
+    <div class="tabs">
+      <button class="btn dark" id="tBot" onclick="tab('bot')">Assistant</button>
+      <button class="btn light" id="tOwner" onclick="tab('owner')">Chat with owner</button>
+    </div>
+    <div class="chat" id="chat"></div>
+    <div class="tabs" id="chips" style="margin:12px 0 0;flex-wrap:wrap">
+      <button class="btn light" onclick="quick('Where is my order?')">Track my order</button>
+      <button class="btn light" onclick="quick('رسوم التوصيل')">رسوم التوصيل</button>
+      <button class="btn light" onclick="quick('Cakes under 400')">Cakes under 400</button>
+      <button class="btn light" onclick="quick('ازاي أجمع توصيل مجاني؟')">توصيل مجاني</button>
+    </div>
+    <div class="send">
+      <input class="field" id="msg" placeholder="Type your message" onkeydown="if(event.key==='Enter')send()">
+      <button class="btn dark" id="sendBtn" onclick="send()">Send</button>
+    </div>
+  </div>
+  <script src="app.js"></script>
+  <script>nav();</script>
+  <script>
+    function loadLog() { try { var v = JSON.parse(sessionStorage.getItem('botLog')); return Array.isArray(v) && v.length ? v : null; } catch (e) { return null; } }
+    function saveLog() { try { sessionStorage.setItem('botLog', JSON.stringify(botLog.slice(-40))); } catch (e) {} }
+    var cur = 'bot', biz = +(new URLSearchParams(location.search).get('business')) || 0, pending = false, ownerLog = [],
+      botLog = loadLog() || [{ f: 'bot', sys: true, t: 'Hi! أهلاً بيك! Ask me about orders, delivery, pick-up, products and prices.' }];
+    function draw() {
+      var list = cur === 'bot' ? botLog : ownerLog;
+      var h = cur === 'owner' && !biz ? '<p class="muted">Open "Chat with owner" from a business page or from your orders page.</p>' : '';
+      if (cur === 'owner' && biz && !list.length) h = '<div class="msg">Send a message to the owner. They will reply here.</div>';
+      list.forEach(function (m) { h += '<div class="msg' + (m.f === 'me' ? ' me' : '') + '" dir="auto" style="white-space:pre-line">' + esc(m.t) + '</div>'; });
+      if (cur === 'bot' && pending) h += '<div class="msg muted">…</div>';
+      var c = document.getElementById('chat'); c.innerHTML = h; c.scrollTop = c.scrollHeight;
+      document.getElementById('tBot').className = 'btn ' + (cur === 'bot' ? 'dark' : 'light');
+      document.getElementById('tOwner').className = 'btn ' + (cur === 'owner' ? 'dark' : 'light');
+      document.getElementById('chips').style.display = cur === 'bot' ? 'flex' : 'none';
+      document.getElementById('sendBtn').disabled = cur === 'bot' && pending;
+    }
+    function loadOwner() {
+      if (!biz) return draw();
+      api('GET', '/api/messages?business=' + biz).then(function (r) {
+        ownerLog = r.messages.map(function (m) { return { f: m.sender === 'customer' ? 'me' : 'owner', t: m.text }; });
+        if (cur === 'owner') draw();
+      });
+    }
+    function quick(t) { if (cur !== 'bot') tab('bot'); document.getElementById('msg').value = t; send(); }
+    function tab(t) { cur = t; draw(); if (t === 'owner') loadOwner(); }
+    function send() {
+      var i = document.getElementById('msg'), t = i.value.trim(); if (!t) return;
+      if (cur === 'bot' && pending) return;
+      i.value = '';
+      if (cur === 'bot') {
+        var hist = botLog.filter(function (m) { return !m.sys; }).map(function (m) { return { role: m.f === 'me' ? 'user' : 'assistant', text: m.t }; });
+        botLog.push({ f: 'me', t: t }); pending = true; saveLog(); draw();
+        api('POST', '/api/bot', { text: t, history: hist })
+          .then(function (r) { botLog.push({ f: 'bot', t: r.reply }); })
+          .catch(function () { botLog.push({ f: 'bot', sys: true, t: 'Sorry, something went wrong. Please try again. / حصلت مشكلة، جرّب تاني.' }); })
+          .then(function () { pending = false; saveLog(); draw(); });
+      } else {
+        if (!biz) { toast('Choose a business first (use "Chat with owner" on its page).'); return; }
+        api('POST', '/api/messages', { business: biz, text: t }).then(loadOwner).catch(fail);
+      }
+    }
+    var wantOwner = location.search.indexOf('tab=owner') > -1;
+    loadMe().then(function (u) {
+      if (!u && wantOwner) { location.href = 'Login.html'; return; }
+      if (u && u.role !== 'customer') { document.getElementById('tOwner').style.display = 'none'; }
+      if (wantOwner) tab('owner'); else draw();
+      setInterval(function () { if (cur === 'owner') loadOwner(); }, 5000);
+    });
+    refresh();
+  </script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

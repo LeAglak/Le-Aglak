@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Owner dashboard · Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+  <div class="navy"><div class="box pagehead"><h1>Owner dashboard</h1><p>Manage orders, products, promo codes and see how your shop is doing.</p></div></div>
+
+  <div class="box" id="pending" style="display:none;padding-bottom:0"><div class="panel" style="background:var(--warn-bg);border-color:#F0D58A"><b>Your shop is waiting for approval.</b> You can add products and set up your shop now. Customers will see it after the team approves it.</div></div>
+  <div class="box" style="padding-bottom:0"><div class="panel statusbar">
+    <span><b id="openTxt">Shop status</b><br><span class="muted" id="openSub">Closed shops are greyed out and customers cannot open them or order.</span></span>
+    <span><a class="btn light" href="owner-shop.html">See my shop &amp; competitors</a> <button class="btn dark" id="openBtn" onclick="toggleOpen()">…</button></span>
+  </div></div>
+  <!-- shop location on a free map: customers, couriers and the tracking page use this point -->
+  <div class="box" style="padding-bottom:0"><div class="panel" id="locPanel">
+    <h3 style="margin-bottom:4px">&#128205; Shop location</h3>
+    <p class="muted" id="locInfo" style="margin:0 0 10px">Your shop location is not set yet. Tap the map to place the pin, or drag it. Then press Save location.</p>
+    <div id="shopMap" style="height:300px;border-radius:12px;z-index:0"></div>
+    <div class="row" style="gap:8px;margin-top:10px">
+      <button class="btn light" type="button" onclick="locGPS()">Use my current location</button>
+      <button class="btn light" type="button" onclick="locFind()">Find my address on the map</button>
+      <button class="btn dark" type="button" onclick="locSave()">Save location</button>
+    </div>
+  </div></div>
+  <!-- sales numbers -->
+  <div class="box" style="padding-bottom:0">
+    <div class="stats" id="stats"></div>
+    <div class="two">
+      <div class="panel"><h3 style="margin-bottom:0">Sales, last 7 days</h3><div class="chart" id="chart"></div></div>
+      <div class="panel"><h3>Best sellers</h3><div id="top"></div></div>
+    </div>
+  </div>
+  <div class="box two">
+    <div>
+      <div class="panel"><h3>Incoming orders</h3><div id="ord"></div></div>
+      <div class="panel"><h3>Messages</h3>
+        <div id="convs" class="row" style="gap:8px;margin-bottom:10px"></div>
+        <div class="chat" id="chat" style="height:200px"></div>
+        <div class="send"><input class="field" id="reply" placeholder="Reply to the customer"><button class="btn dark" onclick="sendReply()">Send</button></div>
+      </div>
+      <div class="panel"><h3>Reviews</h3><div id="revs"></div></div>
+    </div>
+    <div>
+      <div class="panel"><h3 id="pformTitle">Add a product</h3>
+        <label for="pn"><b>Name</b></label><input class="field" id="pn">
+        <label for="pp"><b>Price (EGP)</b></label><input class="field" id="pp" type="number" min="0">
+        <label for="pd"><b>Description</b></label><input class="field" id="pd">
+        <label for="pi"><b>Photo</b></label><input class="field" id="pi" type="file" accept="image/*">
+        <label for="pk"><b>Packaging</b></label>
+        <select class="field" id="pk"><option>Recycled paper</option><option>Cardboard box</option><option>Reusable container</option><option>Plastic (not eco)</option></select>
+        <button class="btn dark" id="pSave" onclick="addProduct()">Save product</button> <button class="btn light" id="pCancel" style="display:none" onclick="resetForm()">Cancel edit</button>
+        <p class="muted" style="margin:10px 0 0">Want to see how your products look to customers? <a href="owner-shop.html"><b>Open "My shop &amp; competitors"</b></a></p>
+        <div id="prods"></div>
+      </div>
+      <div class="panel"><h3>Promo codes</h3>
+        <div class="send" style="margin-bottom:10px"><input class="field" id="pc" placeholder="CODE" style="text-transform:uppercase"><input class="field" id="pp2" type="number" min="1" max="90" placeholder="% off" style="max-width:100px"></div>
+        <input class="field" id="pm" type="number" min="1" placeholder="Maximum uses (optional)">
+        <button class="btn dark" onclick="addPromo()">Create code</button>
+        <div id="promos" style="margin-top:12px"></div>
+      </div>
+      <div class="panel"><h3>Shop settings</h3>
+        <label style="display:block;margin-bottom:12px"><input type="checkbox" id="pickup"> Allow customers to pick up from my place</label>
+        <label for="city"><b>City (delivery works only inside your city)</b></label><select class="field" id="city"><option value="">Choose your city</option><option>Cairo</option><option>Giza</option><option>Alexandria</option><option>Ismailia</option><option>Port Said</option><option>Suez</option><option>Sharqia</option><option>Dakahlia</option><option>Gharbia</option><option>Qalyubia</option><option>Monufia</option><option>Beheira</option><option>Kafr El Sheikh</option><option>Damietta</option><option>Fayoum</option><option>Beni Suef</option><option>Minya</option><option>Assiut</option><option>Sohag</option><option>Qena</option><option>Luxor</option><option>Aswan</option><option>Red Sea</option><option>Matrouh</option><option>North Sinai</option><option>South Sinai</option><option>New Valley</option></select>
+        <label for="hours"><b>Opening hours</b></label><input class="field" id="hours" placeholder="e.g. 10 AM to 8 PM">
+        <label for="max"><b>Maximum orders per day</b></label><input class="field" id="max" type="number" min="1">
+        <button class="btn light" type="button" onclick="setLocation()">Set my shop location (for exact delivery fees)</button>
+        <p class="muted" id="locMsg"></p>
+        <button class="btn dark" onclick="saveSettings()">Save settings</button>
+        <span id="saved" class="tag green" style="display:none">Saved</span>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="app.js"></script>
+  <script>
+    var msgs = [], customer = 0;
+    /* Orders: Accept / Reject, then Ready. The customer sees every change on the Orders page. */
+    function drawOrders(list) {
+      var h = '';
+      list.forEach(function (o) {
+        var b = '', cancel = ' <button class="btn light" onclick="cancelOrder(' + o.id + ')">Cancel</button>';
+        var back = function (to, label) { return ' <button class="btn light" onclick="setS(' + o.id + ',' + to + ')">&larr; ' + label + '</button>'; };
+        if (o.status === 0) b = '<button class="btn dark" onclick="setS(' + o.id + ',1)">Accept</button> <button class="btn light" onclick="setS(' + o.id + ',-1)">Reject</button>';
+        else if (o.status === 1) b = '<button class="btn dark" onclick="setS(' + o.id + ',2)">' + (o.mode === 'pickup' ? 'Ready for pick-up' : 'Ready for courier') + '</button>' + back(0, 'Back to received') + cancel;
+        else if (o.status === 2 && o.mode === 'pickup') b = '<button class="btn dark" onclick="setS(' + o.id + ',3)">Customer picked up</button>' + back(1, 'Back to preparing') + cancel;
+        else if (o.status === 2) b = '<span class="tag">' + (o.courier_id ? 'Courier is on the way' : 'Waiting for courier') + '</span>' + (o.courier_id ? '' : back(1, 'Back to preparing') + cancel);
+        else b = '<span class="tag">' + (o.status === -2 ? 'Cancelled by customer' : o.status < 0 ? 'Rejected' : 'Done') + '</span>';
+        h += '<div class="line"><span><b>' + esc(o.items.map(function (x) { return (x.qty > 1 ? x.qty + ' × ' : '') + x.name; }).join(', ')) + '</b><br><span class="muted">#' + o.id + ' · ' + esc(o.customer) + (o.phone ? ' · ' + esc(o.phone) : '') + ' · EGP ' + o.total + (o.promo ? ' · ' + esc(o.promo) : '') + ' · ' + (o.mode === 'pickup' ? 'Pick-up' : 'Delivery · ' + esc(o.vehicle)) + '</span><br><span class="tag green">Stage: ' + stageName(o) + '</span>' +
+          (o.mode === 'delivery' && o.address ? '<br><span class="muted">To: ' + esc(o.address) + '</span>' : '') +
+          (o.status >= 0 && o.status < 3 ? '<br><a class="btn light small" style="margin-top:6px" href="track.html?id=' + o.id + '">&#128205; Track on map</a>' : '') +
+          (o.courier_name ? '<br><span class="muted">Courier:</span> <b>' + esc(o.courier_name) + '</b>' + (o.courier_phone ? ' · <a href="tel:' + esc(o.courier_phone) + '">' + esc(o.courier_phone) + '</a>' : '') : '') + '</span><span>' + b + '</span></div>';
+      });
+      document.getElementById('ord').innerHTML = h || '<p class="muted">No orders yet.</p>';
+    }
+    /* the stage the customer sees on their Orders page */
+    function stageName(o) {
+      if (o.status === -2) return 'Cancelled by customer'; if (o.status < 0) return 'Rejected / cancelled';
+      if (o.status === 0) return 'Received'; if (o.status === 1) return 'Preparing';
+      if (o.status === 2) return o.mode === 'pickup' ? 'Ready for pick-up' : (o.courier_id ? 'On the way' : 'Ready for courier');
+      return o.mode === 'pickup' ? 'Picked up' : 'Delivered';
+    }
+    function cancelOrder(id) { if (confirm('Cancel this order? The customer will be told.')) setS(id, -1); }
+    function loadOrders() { api('GET', '/api/my/orders').then(function (r) { drawOrders(r.orders); }); }
+    function setS(id, s) { api('PATCH', '/api/orders/' + id, { status: s }).then(loadOrders).catch(function (e) { fail(e); loadOrders(); }); }
+
+    /* One conversation per customer: tabs on top, the selected chat below. */
+    function drawChat() {
+      var ids = [], names = {}, lastFrom = {};
+      msgs.forEach(function (m) { if (ids.indexOf(m.customer_id) < 0) ids.push(m.customer_id); names[m.customer_id] = m.customer; lastFrom[m.customer_id] = m.sender; });
+      if (!customer || ids.indexOf(customer) < 0) customer = ids[0] || 0;
+      var tabs = '';
+      ids.forEach(function (id) {
+        tabs += '<button class="btn ' + (id === customer ? 'dark' : 'light') + '" style="padding:6px 14px" onclick="pick(' + id + ')">' + esc(names[id]) + (lastFrom[id] === 'customer' && id !== customer ? ' \u25CF' : '') + '</button>';
+      });
+      document.getElementById('convs').innerHTML = tabs;
+      var h = '';
+      msgs.forEach(function (m) { if (m.customer_id === customer) h += '<div class="msg' + (m.sender === 'owner' ? ' me' : '') + '">' + esc(m.text) + '</div>'; });
+      var c = document.getElementById('chat'); c.innerHTML = h || '<p class="muted">No messages yet.</p>'; c.scrollTop = c.scrollHeight;
+      document.getElementById('reply').placeholder = customer ? 'Reply to ' + names[customer] : 'Reply to the customer';
+    }
+    function pick(id) { customer = id; drawChat(); }
+    function loadChat() { api('GET', '/api/my/messages').then(function (r) { msgs = r.messages; drawChat(); }); }
+    function sendReply() {
+      var i = document.getElementById('reply'), t = i.value.trim(); if (!t) return;
+      if (!customer) { toast('No customer has written to you yet.'); return; }
+      api('POST', '/api/my/messages', { customer: customer, text: t }).then(function () { i.value = ''; loadChat(); }).catch(fail);
+    }
+
+    /* sales numbers */
+    function loadStats() {
+      api('GET', '/api/my/stats').then(function (r) {
+        var tiles = [['Orders', r.orders], ['Waiting for you', r.waiting], ['Completed', r.done], ['Revenue', 'EGP ' + r.revenue], ['Rating', r.rating ? r.rating + ' \u2605 (' + r.reviews + ')' : 'No reviews']];
+        document.getElementById('stats').innerHTML = tiles.map(function (t) { return '<div class="stat"><span class="muted">' + t[0] + '</span><b>' + t[1] + '</b></div>'; }).join('');
+        var max = Math.max.apply(null, r.days.map(function (d) { return d.revenue; }).concat(1));
+        document.getElementById('chart').innerHTML = r.days.map(function (d) { return '<div title="EGP ' + d.revenue + '"><small>' + (d.revenue || '') + '</small><i style="height:' + Math.round(d.revenue / max * 90) + '%"></i>' + d.day + '</div>'; }).join('');
+        document.getElementById('top').innerHTML = r.top.map(function (t, i) { return '<div class="line"><span>' + (i + 1) + '. ' + esc(t.name) + '</span><b>' + t.count + ' sold</b></div>'; }).join('') || '<p class="muted">Nothing sold yet.</p>';
+      });
+    }
+    /* promo codes */
+    function loadPromos() {
+      api('GET', '/api/my/promos').then(function (r) {
+        document.getElementById('promos').innerHTML = r.promos.map(function (p) {
+          return '<div class="line"><span><b>' + esc(p.code) + '</b> <span class="tag green">' + p.percent + '% off</span><br><span class="muted">Used ' + p.uses + (p.max_uses ? ' of ' + p.max_uses : '') + ' times</span></span>' +
+            '<button class="btn light small" onclick="setPromo(' + p.id + ',' + (p.active ? 0 : 1) + ')">' + (p.active ? 'Turn off' : 'Turn on') + '</button></div>';
+        }).join('') || '<p class="muted">No codes yet.</p>';
+      });
+    }
+    function addPromo() {
+      api('POST', '/api/my/promos', { code: document.getElementById('pc').value, percent: document.getElementById('pp2').value, max_uses: document.getElementById('pm').value })
+        .then(function () { ['pc', 'pp2', 'pm'].forEach(function (id) { document.getElementById(id).value = ''; }); loadPromos(); toast('Promo code created.'); }).catch(fail);
+    }
+    function setPromo(id, on) { api('PATCH', '/api/my/promos/' + id, { active: !!on }).then(loadPromos).catch(fail); }
+    /* reviews: the owner can answer each one */
+    function loadReviews() {
+      api('GET', '/api/my/reviews').then(function (r) {
+        document.getElementById('revs').innerHTML = r.reviews.map(function (v) {
+          return '<div class="review">' + stars(v.rating) + ' <b>' + esc(v.customer) + '</b> <span class="muted">· ' + ago(v.created) + '</span>' + (v.text ? '<p style="margin:6px 0 0">' + esc(v.text) + '</p>' : '') +
+            (v.reply ? '<div class="reply">' + esc(v.reply) + '</div>' : '<div class="send"><input class="field" id="rr' + v.id + '" placeholder="Reply"><button class="btn light small" onclick="replyTo(' + v.id + ')">Reply</button></div>') + '</div>';
+        }).join('') || '<p class="muted">No reviews yet.</p>';
+      });
+    }
+    function replyTo(id) {
+      var t = document.getElementById('rr' + id).value.trim(); if (!t) return;
+      api('POST', '/api/my/reviews/' + id + '/reply', { text: t }).then(loadReviews).catch(fail);
+    }
+
+    var editing = 0, PRODS = [];
+    function resetForm() {
+      editing = 0; ['pn', 'pp', 'pd', 'pi'].forEach(function (id) { document.getElementById(id).value = ''; });
+      document.getElementById('pformTitle').textContent = 'Add a product'; document.getElementById('pCancel').style.display = 'none';
+    }
+    function editProd(id) {
+      var p = PRODS.filter(function (x) { return x.id === id; })[0]; if (!p) return;
+      editing = id; document.getElementById('pn').value = p.name; document.getElementById('pp').value = p.price; document.getElementById('pd').value = p.description || '';
+      var sel = document.getElementById('pk'); for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === p.pack) sel.selectedIndex = i;
+      document.getElementById('pformTitle').textContent = 'Edit product (leave the photo empty to keep it)'; document.getElementById('pCancel').style.display = 'inline-block';
+      document.getElementById('pn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    function addProduct() {
+      var n = document.getElementById('pn').value.trim(), p = document.getElementById('pp').value;
+      if (!n || !p) { toast('Add a name and a price.'); return; }
+      var file = document.getElementById('pi').files[0];
+      function save(img) {
+        var body = { name: n, price: +p, description: document.getElementById('pd').value, pack: document.getElementById('pk').value };
+        if (img) body.image = img; else if (!editing) body.image = null;
+        (editing ? api('PATCH', '/api/my/products/' + editing, body) : api('POST', '/api/my/products', body))
+          .then(function () { resetForm(); loadProds(); toast('Saved.'); }).catch(fail);
+      }
+      if (!file) return save(null);
+      var fr = new FileReader(); fr.onload = function () { save(fr.result); }; fr.readAsDataURL(file);
+    }
+    function loadProds() { api('GET', '/api/my/business').then(function (r) { drawProds(r.products); }); }
+    function drawProds(list) {
+      PRODS = list;
+      var h = ''; list.forEach(function (x) {
+        h += '<div class="line"><span>' + esc(x.name) + ' ' + (x.eco ? '<span class="tag green">eco</span>' : '') + (x.available ? '' : '<span class="tag red">hidden</span>') + '<br><b>EGP ' + x.price + '</b></span><span>' +
+          '<button class="btn light small" onclick="editProd(' + x.id + ')">Edit</button> <button class="btn light small" onclick="toggleProd(' + x.id + ',' + (x.available ? 0 : 1) + ')">' + (x.available ? 'Hide' : 'Show') + '</button> ' +
+          '<button class="btn light small" onclick="delProd(' + x.id + ')">Delete</button></span></div>'; });
+      document.getElementById('prods').innerHTML = h;
+    }
+    function toggleProd(id, on) { api('PATCH', '/api/my/products/' + id, { available: !!on }).then(loadProds).catch(fail); }
+    function delProd(id) { if (confirm('Delete this product?')) api('DELETE', '/api/my/products/' + id).then(loadProds).catch(fail); }
+    var isOpen = 1;
+    function showOpen() {
+      document.getElementById('openTxt').innerHTML = '<span class="dot' + (isOpen ? '' : ' off') + '"></span>' + (isOpen ? 'Your shop is OPEN' : 'Your shop is CLOSED');
+      document.getElementById('openBtn').textContent = isOpen ? 'Close my shop' : 'Open my shop';
+    }
+    function toggleOpen() {
+      if (isOpen && !confirm('Close your shop? Customers will not be able to open it or place new orders.')) return;
+      api('PATCH', '/api/my/business/open', { open: !isOpen }).then(function (r) { isOpen = r.is_open; showOpen(); toast(isOpen ? 'Your shop is open.' : 'Your shop is closed.'); }).catch(fail);
+    }
+    var shopLoc = null, smap = null, spin = null, BIZ = null;
+    function locMsg(t) { document.getElementById('locInfo').textContent = t; document.getElementById('locMsg').textContent = t; }
+    function initShopMap(b) {
+      BIZ = b; var has = b.lat != null && b.lng != null;
+      smap = L.map('shopMap').setView([has ? b.lat : 30.0444, has ? b.lng : 31.2357], has ? 16 : 11);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(smap);
+      smap.on('click', function (e) { setPin(e.latlng.lat, e.latlng.lng, true); });
+      if (has) { setPin(b.lat, b.lng, false); shopLoc = null; locMsg('Your shop location is saved. Move the pin to change it.'); }
+    }
+    function setPin(lat, lng, changed) {
+      if (changed) { shopLoc = { lat: lat, lng: lng }; locMsg('Pin placed. Press Save location.'); }
+      if (!spin) {
+        spin = L.marker([lat, lng], { draggable: true, icon: L.divIcon({ className: '', html: '<div style="font-size:30px;line-height:1">&#127978;</div>', iconSize: [30, 30], iconAnchor: [15, 28] }) }).addTo(smap);
+        spin.on('dragend', function () { var p = spin.getLatLng(); setPin(p.lat, p.lng, true); });
+      } else spin.setLatLng([lat, lng]);
+    }
+    function locGPS() {
+      if (!navigator.geolocation) return toast('Your browser cannot share a location.');
+      locMsg('Looking for your location…');
+      navigator.geolocation.getCurrentPosition(function (p) { setPin(p.coords.latitude, p.coords.longitude, true); smap.setView([p.coords.latitude, p.coords.longitude], 17); },
+        function () { locMsg('Could not get your location. Tap the map to place the pin yourself.'); toast('Could not get your location.'); }, { enableHighAccuracy: true });
+    }
+    function locFind() { /* looks the shop address up on OpenStreetMap (free); then fine-tune by dragging the pin */
+      var q = ((BIZ && BIZ.address) || '') + ' ' + (document.getElementById('city').value || (BIZ && BIZ.city) || '');
+      if (!q.trim()) return toast('Choose your city in Shop settings first.');
+      fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=eg&q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j[0]) return locMsg('Address not found. Tap the map to place the pin yourself.');
+        setPin(+j[0].lat, +j[0].lon, true); smap.setView([+j[0].lat, +j[0].lon], 16);
+      }).catch(function () { locMsg('Could not search the address. Tap the map to place the pin yourself.'); });
+    }
+    function locSave() { if (!shopLoc) return toast('Place or move the pin first.'); saveSettings().then(function () { shopLoc = null; locMsg('Your shop location is saved.'); toast('Shop location saved.'); }); }
+    function setLocation() { document.getElementById('locPanel').scrollIntoView({ behavior: 'smooth' }); locGPS(); }
+    function saveSettings() {
+      return api('PUT', '/api/my/business', (function () { var b = { city: document.getElementById('city').value || undefined, pickup: document.getElementById('pickup').checked, hours: document.getElementById('hours').value, max_orders: document.getElementById('max').value }; if (shopLoc) { b.lat = shopLoc.lat; b.lng = shopLoc.lng; } return b; })())
+        .then(function () { var s = document.getElementById('saved'); s.style.display = 'inline-block'; setTimeout(function () { s.style.display = 'none'; }, 2000); }).catch(function (e) { fail(e); throw e; });
+    }
+    nav();
+    requireRole('owner').then(function () {
+      api('GET', '/api/my/business').then(function (r) {
+        var b = r.business;
+        document.getElementById('city').value = b.city || ''; document.getElementById('pickup').checked = !!b.pickup; document.getElementById('hours').value = b.hours || ''; document.getElementById('max').value = b.max_orders || '';
+        isOpen = b.is_open === 0 ? 0 : 1; showOpen();
+        if (!b.approved) document.getElementById('pending').style.display = 'block';
+        initShopMap(b);
+        drawProds(r.products);
+      });
+      loadOrders(); loadChat(); loadStats(); loadPromos(); loadReviews();
+      setInterval(function () { loadOrders(); loadChat(); loadStats(); }, 8000);
+    });
+  </script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

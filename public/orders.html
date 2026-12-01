@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your orders · Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+  <div class="navy"><div class="box pagehead"><h1>Your orders</h1><p>Follow each order from the kitchen to your door, then rate it.</p></div></div>
+  <div class="box" style="padding-bottom:0;display:flex;justify-content:flex-end"><button class="btn dark" onclick="exportHistory()">Export order history (PDF)</button></div>
+  <div class="box" id="list"><div class="skel"></div></div>
+  <script src="app.js"></script>
+  <script src="invoice.js"></script>
+  <script>
+    var DEL = ['Received', 'Preparing', 'Ready for courier', 'On the way', 'Delivered']; /* "On the way" starts when a courier takes the order */
+    var PICK = ['Received', 'Preparing', 'Ready for pick-up', 'Picked up'];
+    var picked = {};   /* stars chosen in each open review form, by order id */
+    var drafts = {};   /* text typed in each review box, so the 10-second refresh does not erase it */
+    var open = {};     /* which review forms are open */
+
+    /* timeline: each step shows the time the status was reached */
+    function timeline(o) {
+      var del = o.mode !== 'pickup', names = del ? DEL : PICK, at = {};
+      /* the step the order is at now. Delivery has 5 steps: ready (2), on the way (3, a courier took it), delivered (4) */
+      var cur = del ? (o.status === 3 ? 4 : o.status === 2 && o.courier_id ? 3 : o.status) : o.status;
+      /* the last time each step was reached; steps after the current one (after the shop moved the order back) show no time */
+      o.events.forEach(function (e) { var i = del && e.status === 3 ? 4 : e.status; if (i <= cur) at[i] = e.created; });
+      if (del && o.picked_at && cur >= 3) at[3] = o.picked_at;
+      return '<div class="steps">' + names.map(function (n, i) {
+        return '<span class="' + (i <= cur ? 'on' : '') + '">' + n + '<small>' + (at[i] && i <= cur ? when(at[i]) : '') + '</small></span>';
+      }).join('') + '</div>';
+    }
+    /* one clear sentence about where the order is right now */
+    function nowText(o) {
+      if (o.status === 0) return 'Waiting for the shop to accept your order';
+      if (o.status === 1) return 'The shop is preparing your order';
+      if (o.status === 2) return o.mode === 'pickup' ? 'Your order is ready. Pick it up from the shop.' : (o.courier_id ? 'A courier is on the way with your order' : 'Your order is ready and waiting for a courier');
+      return o.mode === 'pickup' ? 'You picked up this order' : 'Your order was delivered';
+    }
+    /* who is bringing the order: the courier's name and phone, while the courier has it */
+    function courierBox(o) {
+      if (o.mode === 'pickup' || o.status !== 2 || !o.courier_name) return '';
+      return '<div class="panel" style="background:var(--bg)"><b>Your courier</b><br>' + esc(o.courier_name) +
+        (o.courier_phone ? '<br><a class="btn light small" href="tel:' + esc(o.courier_phone) + '" style="margin-top:6px">&#128222; ' + esc(o.courier_phone) + '</a>' : '') + '</div>';
+    }
+    /* where to collect a pick-up order: the shop's address, with a map link */
+    function pickupBox(o) {
+      if (o.mode !== 'pickup' || o.status < 0 || o.status === 3) return '';
+      var q = o.biz_lat != null && o.biz_lng != null ? o.biz_lat + ',' + o.biz_lng : encodeURIComponent((o.biz_address || '') + ' ' + (o.biz_city || ''));
+      return '<div class="panel" style="background:var(--bg)"><b>Pick up from</b><br>' + esc(o.biz) + '<br><span class="muted">' + (o.biz_address ? esc(o.biz_address) : 'Ask the owner for the address in chat') + (o.biz_city ? ', ' + esc(o.biz_city) : '') + '</span>' +
+        (o.biz_address || o.biz_lat != null ? '<br><a class="btn light small" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + q + '">Open in Maps</a>' : '') + '</div>';
+    }
+    function reviewBox(o) {
+      if (o.status !== 3) return '';
+      if (o.reviewed) return '<span class="tag green">Thanks, you rated this order</span> ';
+      if (!open[o.id]) return '<button class="btn light" onclick="openReview(' + o.id + ')">Rate this order</button> ';
+      var s = '';
+      for (var i = 1; i <= 5; i++) s += '<button class="' + (i <= (picked[o.id] || 0) ? 'on' : '') + '" onclick="pickStar(' + o.id + ',' + i + ')">\u2605</button>';
+      return '<div class="panel" style="background:var(--bg)"><b>How was it?</b><div class="rate-pick">' + s + '</div>' +
+        '<textarea class="field" id="rt' + o.id + '" rows="2" placeholder="Write a few words (optional)" oninput="drafts[' + o.id + ']=this.value">' + esc(drafts[o.id] || '') + '</textarea>' +
+        '<button class="btn dark" onclick="sendReview(' + o.id + ')">Send review</button></div>';
+    }
+    function trackable(o) { return o.status >= 0 && o.status < 3; } /* open orders can be followed on the map */
+    function openReview(id) { open[id] = true; load(); }
+    function pickStar(id, n) { picked[id] = n; load(); }
+    function sendReview(id) {
+      if (!picked[id]) return toast('Tap the stars first.');
+      api('POST', '/api/reviews', { order: id, rating: picked[id], text: drafts[id] || '' }).then(function () { toast('Thank you for your review!'); load(); }).catch(fail);
+    }
+
+    function cancelOrder(id) { if (confirm('Cancel this order?')) api('POST', '/api/orders/' + id + '/cancel', {}).then(function () { toast('Order cancelled.'); load(); }).catch(function (e) { toast(e.message); load(); }); }
+    function load() {
+      api('GET', '/api/orders').then(function (r) {
+        var out = '';
+        MY_ORDERS = r.orders;
+        r.orders.forEach(function (o) {
+          var its = o.items.map(function (x) { return (x.qty > 1 ? x.qty + ' × ' : '') + esc(x.name); }).join(', ');
+          out += '<div class="panel"><div class="line" style="border:0"><h3 style="margin:0">' + esc(o.biz) + ' <span class="muted" style="font-weight:normal">#' + o.id + '</span></h3><b>EGP ' + o.total + '</b></div>' +
+            '<p class="muted">' + its + '</p>' +
+            '<p><span class="tag">' + (o.mode === 'pickup' ? 'Pick-up' : 'Delivery by ' + esc(o.vehicle)) + '</span> <span class="tag">' + esc(o.pay) + '</span>' +
+            (o.discount ? ' <span class="tag green">' + esc(o.promo) + ': -EGP ' + o.discount + '</span>' : '') + ' <span class="muted">' + when(o.created) + '</span></p>' +
+            (o.status < 0 ? '<p><span class="tag red">' + (o.status === -2 ? 'Cancelled by you' : 'Rejected or cancelled by the shop') + '</span></p>' : '<p><b>' + nowText(o) + '</b></p>' + timeline(o) + pickupBox(o) + courierBox(o)) +
+            (o.status === 0 ? '<button class="btn light" onclick="cancelOrder(' + o.id + ')">Cancel order</button> ' : '') +
+            reviewBox(o) + '<button class="btn light" onclick="showInvoice(' + o.id + ')">View invoice</button> ' + (trackable(o) ? '<a class="btn dark" href="track.html?id=' + o.id + '">&#128205; Track order on map</a> ' : '') + (ME && ME.role === 'owner' ? '' : '<a class="btn dark" href="chatbot.html?tab=owner&business=' + o.business_id + '">Chat with owner</a>') + '</div>';
+        });
+        document.getElementById('list').innerHTML = out || '<div class="panel empty">No orders yet. <a href="home.html"><b>Browse businesses</b></a></div>';
+      }).catch(fail);
+      refresh();
+    }
+    nav();
+    requireRole('buyer').then(function () { load(); setInterval(function () { if (!document.querySelector('textarea:focus')) load(); }, 10000); });
+  </script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

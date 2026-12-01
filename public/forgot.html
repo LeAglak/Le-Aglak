@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forgot password</title>
+  <link rel="stylesheet" href="auth.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="side">
+    <span class="fl a1">&#127850;</span><span class="fl a2">&#127873;</span><span class="fl a3">&#127793;</span>
+    <b>Le'Aglak</b>
+    <h1>Forgot your<br>password?</h1>
+  </div>
+  <div class="main">
+    <form id="f">
+      <span class="badge">RESET</span>
+      <h2>Reset your password</h2>
+      <p>Enter your email and we will send you a link. &middot; اكتب إيميلك وهنبعتلك رابط.</p>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <button type="submit" id="go">Send reset link</button>
+      <p id="err" style="color:var(--red);font-weight:bold"></p>
+      <p id="ok" style="color:var(--ok);font-weight:bold"></p>
+      <p><a href="Login.html">Back to log in</a></p>
+    </form>
+  </div>
+<script src="app.js"></script>
+<script>
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var go = document.getElementById('go'), err = document.getElementById('err'), ok = document.getElementById('ok');
+    err.textContent = ''; ok.textContent = ''; go.disabled = true;
+    api('POST', '/api/forgot', { email: document.getElementById('email').value })
+      .then(function () { ok.textContent = 'If this email has an account, a reset link is on its way. Check your inbox (and spam). The link works for 1 hour.'; })
+      .catch(function (x) { err.textContent = x.message; go.disabled = false; });
+  });
+</script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

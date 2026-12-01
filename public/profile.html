@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My account · Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+  <div class="navy"><div class="box pagehead"><h1>My account</h1><p id="email"></p></div></div>
+  <div class="box two">
+    <div class="panel">
+      <h3>Details</h3>
+      <label for="name"><b>Name</b></label><input class="field" id="name" maxlength="80">
+      <label for="phone"><b>Phone</b></label><input class="field" id="phone" type="tel" maxlength="20">
+      <button class="btn dark" onclick="saveDetails()">Save</button>
+    </div>
+    <div>
+      <div class="panel">
+        <h3>Change password</h3>
+        <label for="cur"><b>Current password</b></label><input class="field" id="cur" type="password" autocomplete="current-password">
+        <label for="new"><b>New password (8 or more characters)</b></label><input class="field" id="new" type="password" autocomplete="new-password" minlength="8">
+        <button class="btn dark" onclick="savePassword()">Change password</button>
+        <p class="muted">Your other devices will be logged out.</p>
+      </div>
+      <div class="panel" id="danger">
+        <h3>Delete my account</h3>
+        <p class="muted">Your name, email and phone are removed. This cannot be undone. You need to finish or cancel your active orders first.</p>
+        <input class="field" id="delpw" type="password" placeholder="Your password">
+        <button class="btn light" onclick="deleteMe()">Delete my account</button>
+      </div>
+    </div>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    function v(id) { return document.getElementById(id).value; }
+    function saveDetails() { api('PATCH', '/api/me', { name: v('name'), phone: v('phone') }).then(function () { toast('Saved.'); }).catch(fail); }
+    function savePassword() {
+      api('PATCH', '/api/me', { current_password: v('cur'), new_password: v('new') })
+        .then(function () { document.getElementById('cur').value = ''; document.getElementById('new').value = ''; toast('Password changed.'); }).catch(fail);
+    }
+    function deleteMe() {
+      if (!confirm('Delete your account for good?')) return;
+      api('POST', '/api/me/delete', { password: v('delpw') }).then(function () { location.href = 'welcome.html'; }).catch(fail);
+    }
+    nav();
+    requireRole().then(function (u) {
+      document.getElementById('name').value = u.name; document.getElementById('phone').value = u.phone || ''; document.getElementById('email').textContent = u.email + ' · ' + u.role;
+      if (u.role === 'admin') document.getElementById('danger').style.display = 'none';
+    });
+  </script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

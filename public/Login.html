@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome back</title>
+  <link rel="stylesheet" href="auth.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+
+  <!-- الجزء الكحلي: كلام ترحيبي -->
+  <div class="side">
+    <span class="fl a1">&#127850;</span><span class="fl a2">&#127873;</span><span class="fl a3">&#127793;</span>
+    <b>Le'Aglak</b>
+    <h1>Good to<br>see you again.</h1>
+    <ul>
+      <li>Track your orders</li>
+      <li>Chat with owners</li>
+      <li>Collect eco rewards</li>
+    </ul>
+  </div>
+
+  <!-- الفورم -->
+  <div class="main">
+    <form id="f">
+      <span class="badge">LOG IN</span>
+      <h2>Welcome back</h2>
+      <label for="email">Email</label>
+      <input id="email" type="email" placeholder="">
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="">
+      <button type="submit">Log in</button>
+      <p style="margin:6px 0"><a href="forgot.html">Forgot your password?</a></p>
+      <p id="err" style="color:var(--red);font-weight:bold"></p>
+      <p>New here? <a href="welcome.html">Create an account</a> &nbsp;|&nbsp; <a href="welcome.html">Back</a></p>
+    </form>
+  </div>
+
+<script src="app.js"></script>
+<script>
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    api('POST', '/api/login', { email: document.getElementById('email').value, password: document.getElementById('password').value })
+      .then(function (r) { location.href = home(r.role); })
+      .catch(function (err) { document.getElementById('err').textContent = err.message; });
+  });
+</script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

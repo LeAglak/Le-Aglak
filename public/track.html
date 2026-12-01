@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Track order · Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- free map: Leaflet + OpenStreetMap tiles (no API key, no payment) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+  <style>
+    #map { height: 420px; border-radius: var(--radius); border: 1px solid var(--border, #e3e3e3); z-index: 0; }
+    .pin { font-size: 26px; line-height: 1; text-align: center; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 0; font-size: 14px; }
+    @media (max-width: 600px) { #map { height: 340px; } }
+  </style>
+</head>
+<body>
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+  <div class="navy"><div class="box pagehead"><h1 id="title">Track order</h1><p id="sub">Follow your order on the map.</p></div></div>
+
+  <div class="box">
+    <div class="row" style="gap:8px;margin-bottom:14px"><a class="btn light" id="back" href="orders.html">&larr; Back</a></div>
+    <div class="panel" id="info"><p class="muted">Loading…</p></div>
+    <div id="map"></div>
+    <div class="legend"><span>&#127978; Shop</span><span>&#127968; Delivery address</span><span>&#128692; Courier (live)</span></div>
+    <p class="muted" id="mapMsg"></p>
+    <div id="actions" style="margin-top:10px"></div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="app.js"></script>
+  <script>
+    var id = new URLSearchParams(location.search).get('id'), map = null, mk = {}, T = null, fitted = false;
+    var BACK = { customer: 'orders.html', owner: 'owner-dashboard.html', courier: 'courier-dashboard.html', admin: 'admin.html' };
+
+    function pin(emoji) { return L.divIcon({ className: '', html: '<div class="pin">' + emoji + '</div>', iconSize: [30, 30], iconAnchor: [15, 28], popupAnchor: [0, -26] }); }
+    function km(a, b) { /* straight-line distance in km */
+      var R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
+      var x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
+      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    }
+    /* if a place has no saved GPS point, look the address up on OpenStreetMap (free), and remember the answer */
+    function geocode(q) {
+      if (!q || !q.trim()) return Promise.resolve(null);
+      var key = 'geo:' + q;
+      try { var c = sessionStorage.getItem(key); if (c) return Promise.resolve(JSON.parse(c)); } catch (e) {}
+      return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=eg&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'en' } })
+        .then(function (r) { return r.json(); }).then(function (j) {
+          var p = j && j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : null;
+          try { sessionStorage.setItem(key, JSON.stringify(p)); } catch (e) {}
+          return p;
+        }).catch(function () { return null; });
+    }
+    function setMarker(name, p, emoji, label) {
+      if (!p || p.lat == null || p.lng == null) { if (mk[name]) { map.removeLayer(mk[name]); delete mk[name]; } return; }
+      if (!mk[name]) mk[name] = L.marker([p.lat, p.lng], { icon: pin(emoji) }).addTo(map);
+      else mk[name].setLatLng([p.lat, p.lng]);
+      mk[name].bindPopup(label);
+    }
+    function fit() {
+      var pts = Object.keys(mk).map(function (k) { return mk[k].getLatLng(); });
+      if (!pts.length) return;
+      if (pts.length === 1) map.setView(pts[0], 15); else map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
+      fitted = true;
+    }
+    function statusText(t) {
+      if (t.status < 0) return t.status === -2 ? 'This order was cancelled by the customer' : 'This order was rejected or cancelled by the shop';
+      if (t.status === 0) return 'Waiting for the shop to accept the order';
+      if (t.status === 1) return 'The shop is preparing the order';
+      if (t.status === 2) return t.mode === 'pickup' ? 'The order is ready for pick-up at the shop' : (t.courier ? 'The courier is on the way with the order' : 'The order is ready and waiting for a courier');
+      return t.mode === 'pickup' ? 'The order was picked up' : 'The order was delivered';
+    }
+    function draw() {
+      var t = T, c = t.courier, you = t.role;
+      document.getElementById('title').textContent = 'Track order #' + t.id;
+      document.getElementById('back').href = BACK[t.role] || 'orders.html';
+      var live = c && c.lat != null, home = t.customer.lat != null ? t.customer : window.GEO_HOME, shop = t.shop.lat != null ? t.shop : window.GEO_SHOP;
+      /* the line the person reads first: is the order with the courier or not? */
+      var big = statusText(t), extra = '';
+      if (t.status === 3 && t.mode === 'delivery') big = 'Delivered &#10003;';
+      if (t.mode === 'delivery' && t.status === 2 && c) {
+        if (live) {
+          var secs = Math.round((Date.now() - c.at) / 1000), d = home ? km(c, home) : null;
+          extra = '<br><span class="tag green">&#9679; Live</span> <span class="muted">updated ' + (secs < 10 ? 'just now' : secs < 90 ? secs + ' s ago' : Math.round(secs / 60) + ' min ago') + '</span>' +
+            (d != null ? '<br>About <b>' + (d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1) + ' km') + '</b> from ' + (you === 'customer' ? 'you' : 'the customer') + ' (straight line)' : '');
+        } else extra = '<br><span class="muted">The courier has not shared a live position yet. It appears here as soon as his phone sends it.</span>';
+      }
+      var who = c ? '<br>Courier: <b>' + esc(c.name) + '</b>' + (c.phone ? ' · <a href="tel:' + esc(c.phone) + '">' + esc(c.phone) + '</a>' : '') : '';
+      var addr = t.mode === 'delivery' ? '<br><span class="muted">To: ' + esc(t.customer.address || '—') + (you !== 'customer' ? ' · ' + esc(t.customer.name) + (t.customer.phone ? ' · <a href="tel:' + esc(t.customer.phone) + '">' + esc(t.customer.phone) + '</a>' : '') : '') + '</span>' : '<br><span class="muted">Pick-up from the shop</span>';
+      document.getElementById('info').innerHTML = '<b style="font-size:17px">' + big + '</b>' + extra + who + addr + '<br><span class="muted">From: ' + esc(t.shop.name) + (t.shop.address ? ', ' + esc(t.shop.address) : '') + '</span>';
+
+      setMarker('shop', shop, '&#127978;', '<b>' + esc(t.shop.name) + '</b><br>' + esc(t.shop.address || ''));
+      setMarker('home', t.mode === 'delivery' ? home : null, '&#127968;', '<b>Delivery address</b><br>' + esc(t.customer.address || ''));
+      setMarker('courier', live ? c : null, '&#128692;', '<b>' + esc(c ? c.name : '') + '</b><br>Courier');
+      if (!fitted || (live && !window.userMoved)) fit();
+      document.getElementById('mapMsg').textContent = !shop ? 'The shop has no location yet. The owner can set it in Shop settings.' : (t.mode === 'delivery' && !home ? 'The customer did not share a location for this order.' : '');
+
+      var a = '';
+      if (you === 'customer' && t.mode === 'delivery' && t.status >= 0 && t.status < 3) a += '<button class="btn light" onclick="sendMyLocation()">&#128205; Use my current location as the delivery point</button> ';
+      var dest = home || shop;
+      if (you === 'courier' && dest) a += '<a class="btn dark" target="_blank" rel="noopener" href="https://www.openstreetmap.org/directions?to=' + dest.lat + ',' + dest.lng + '">Directions (OpenStreetMap)</a> ';
+      document.getElementById('actions').innerHTML = a;
+    }
+    function sendMyLocation() {
+      if (!navigator.geolocation) return toast('Your browser cannot share a location.');
+      navigator.geolocation.getCurrentPosition(function (p) {
+        api('POST', '/api/orders/' + id + '/location', { lat: p.coords.latitude, lng: p.coords.longitude }).then(function () { toast('Delivery point updated.'); fitted = false; load(); }).catch(fail);
+      }, function () { toast('Could not get your location.'); });
+    }
+    function load() {
+      api('GET', '/api/orders/' + encodeURIComponent(id || 0) + '/track').then(function (t) {
+        T = t;
+        var jobs = [];
+        if (t.shop.lat == null && !window.GEO_SHOP) jobs.push(geocode((t.shop.address || '') + ' ' + (t.shop.city || '')).then(function (p) { window.GEO_SHOP = p; }));
+        if (t.mode === 'delivery' && t.customer.lat == null && !window.GEO_HOME) jobs.push(geocode((t.customer.address || '') + ' ' + (t.shop.city || '')).then(function (p) { window.GEO_HOME = p; }));
+        return Promise.all(jobs);
+      }).then(draw).catch(function (e) { document.getElementById('info').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; });
+    }
+    nav();
+    requireRole().then(function () {
+      map = L.map('map').setView([30.0444, 31.2357], 11); /* Cairo until we know better */
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+      map.on('dragstart', function () { window.userMoved = true; }); /* stop re-centering once the person moves the map */
+      load(); setInterval(function () { if (!document.hidden) load(); }, 6000);
+    });
+  </script>
+  <script src="instagram.js"></script>
+</body>
+</html>

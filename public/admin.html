@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+  <div class="navy"><div class="box pagehead"><h1>Admin</h1><p>Approve new shops and keep reviews clean.</p></div></div>
+  <div class="box" style="padding-bottom:0"><div class="stats" id="stats"></div></div>
+  <div class="box two">
+    <div class="panel"><h3>Shops</h3><div id="shops"></div></div>
+    <div class="panel"><h3>Latest reviews</h3><div id="revs"></div></div>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    function loadStats() {
+      api('GET', '/api/admin/overview').then(function (r) {
+        var t = [['Customers', r.customers], ['Owners', r.owners], ['Couriers', r.couriers], ['Live shops', r.shops], ['Waiting approval', r.pending], ['Orders', r.orders], ['Active orders', r.active]];
+        document.getElementById('stats').innerHTML = t.map(function (x) { return '<div class="stat"><span class="muted">' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('');
+      }).catch(fail);
+    }
+    function loadShops() {
+      api('GET', '/api/admin/businesses').then(function (r) {
+        document.getElementById('shops').innerHTML = r.businesses.map(function (b) {
+          return '<div class="line"><span><b>' + esc(b.name) + '</b> ' + (b.approved ? '<span class="tag green">live</span>' : '<span class="tag red">waiting</span>') +
+            '<br><span class="muted">' + esc(b.category) + ' · ' + esc(b.address || '') + '<br>' + esc(b.owner || '') + ' · ' + esc(b.email || '') + ' · ' + esc(b.phone || '') + '</span></span>' +
+            '<button class="btn ' + (b.approved ? 'light' : 'dark') + ' small" onclick="approve(' + b.id + ',' + (b.approved ? 0 : 1) + ')">' + (b.approved ? 'Hide' : 'Approve') + '</button></div>';
+        }).join('') || '<p class="muted">No shops yet.</p>';
+      }).catch(fail);
+    }
+    function approve(id, on) { api('PATCH', '/api/admin/businesses/' + id, { approved: !!on }).then(function () { loadShops(); loadStats(); }).catch(fail); }
+    function loadReviews() {
+      api('GET', '/api/admin/reviews').then(function (r) {
+        document.getElementById('revs').innerHTML = r.reviews.map(function (v) {
+          return '<div class="line"><span>' + stars(v.rating) + ' <b>' + esc(v.biz) + '</b> <span class="muted">by ' + esc(v.customer) + ' · ' + ago(v.created) + '</span>' + (v.text ? '<br>' + esc(v.text) : '') + '</span>' +
+            '<button class="btn light small" onclick="delReview(' + v.id + ')">Delete</button></div>';
+        }).join('') || '<p class="muted">No reviews yet.</p>';
+      }).catch(fail);
+    }
+    function delReview(id) { if (confirm('Delete this review?')) api('DELETE', '/api/admin/reviews/' + id).then(loadReviews).catch(fail); }
+    nav();
+    requireRole('admin').then(function () { loadStats(); loadShops(); loadReviews(); });
+  </script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

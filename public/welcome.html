@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome</title>
+  <link rel="stylesheet" href="style.css">
+  <style>/* ===== Welcome page ===== */
+.welcome-top { background: var(--navy); }
+.welcome-hero { background: radial-gradient(800px 280px at 80% -20%, rgba(46,204,113,.22), transparent 60%), linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%); text-align: center; padding: 40px 20px 100px; }
+.welcome-hero h1 { font-size: 40px; margin: 0 0 8px; font-weight: 800; letter-spacing: -.03em; }
+.welcome-hero p { margin: 0; color: #C9D5F0; font-size: 17px; }
+.roles { max-width: 1120px; margin: -56px auto 0; padding: 0 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 22px; }
+.role { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 28px; box-shadow: var(--shadow-md); display: flex; flex-direction: column; transition: transform .18s, box-shadow .18s; }
+.role:hover { transform: translateY(-3px); }
+.role .ico { width: 48px; height: 48px; line-height: 48px; text-align: center; font-size: 24px; border-radius: 14px; background: var(--light); margin-bottom: 14px; }
+.role h2 { margin: 0 0 6px; font-size: 20px; }
+.role p { color: var(--muted); margin: 0 0 20px; flex: 1; }
+.role .btn { display: block; text-align: center; background: var(--navy); color: #fff; border-color: var(--navy); }
+.role .btn:hover { background: var(--navy-2); }
+.help { position: fixed; right: 20px; bottom: 20px; background: var(--navy); color: #fff; padding: 12px 20px; border-radius: 30px; font-weight: 600; font-size: 14px; box-shadow: var(--shadow-md); }
+.login-link { text-align: center; margin: 34px 0 90px; color: var(--muted); }
+.login-link a { color: var(--ink); font-weight: 700; text-decoration: underline; }
+.welcome-hero { position: relative; overflow: hidden; background-size: 200% 200%; animation: flow 9s ease-in-out infinite alternate; }
+.welcome-hero > * { position: relative; z-index: 1; }
+.wbadge { display: inline-flex; align-items: center; gap: 10px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35); color: #fff; font-weight: 700; font-size: 14px; padding: 8px 18px 8px 14px; border-radius: 30px; margin-bottom: 18px; backdrop-filter: blur(6px); animation: rise .6s both; }
+.wbadge i { width: 10px; height: 10px; border-radius: 50%; background: #2ECC71; animation: pulse 1.8s infinite; }
+.welcome-hero h1 { animation: rise .6s .1s both; } .welcome-hero p { animation: rise .6s .2s both; }
+.fl { position: absolute !important; z-index: 0 !important; font-size: 38px; opacity: .28; animation: floaty 5s ease-in-out infinite; }
+.f1 { left: 8%; top: 22%; } .f2 { right: 10%; top: 18%; animation-delay: -1.2s; } .f3 { left: 20%; bottom: 16%; animation-delay: -2.4s; font-size: 30px; } .f4 { right: 22%; bottom: 20%; animation-delay: -3.3s; font-size: 32px; } .f5 { left: 48%; top: 8%; animation-delay: -.6s; font-size: 28px; }
+.role .ico { transition: transform .25s; } .role:hover .ico { transform: rotate(-10deg) scale(1.15); background: var(--green-bg); }
+.role:hover { box-shadow: 0 14px 34px rgba(11,31,75,.16); }
+.help { animation: pulse 2.2s infinite; }
+@media (max-width: 640px) { .fl { font-size: 26px; } .f5 { display: none; } .welcome-hero h1 { font-size: 30px; } }
+.welcome-hero > .blob { position: absolute; z-index: 0; }
+</style>
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+
+  <!-- الهيدر -->
+  <div class="welcome-top">
+    <div class="box row" style="color:#fff">
+      <h2 style="flex:1">Le'Aglak</h2>
+      <a href="about.html" style="color:#C9D5F0">About</a>
+      <a href="chatbot.html" style="color:#C9D5F0">Chatbot</a>
+    </div>
+  </div>
+
+  <!-- العنوان -->
+  <div class="welcome-hero" style="background:#071536"><div class="blob b1"></div><div class="blob b2"></div>
+    <span class="fl f1">&#127850;</span><span class="fl f2">&#127873;</span><span class="fl f3">&#127793;</span><span class="fl f4">&#128692;</span><span class="fl f5">&#129526;</span>
+    <span class="wbadge"><i></i>Join Le'Aglak today</span>
+    <h1>Welcome!</h1>
+    <p>Choose how you want to continue.</p>
+  </div>
+
+  <!-- 3 اختيارات: انسخ كارت لإضافة اختيار جديد -->
+  <div class="roles">
+
+    <div class="role">
+      <div class="ico">&#128717;&#65039;</div>
+      <h2>Customer</h2>
+      <p>Browse home businesses, order, and earn free delivery.</p>
+      <a href="Customer Register.html" class="btn">Continue</a>
+    </div>
+
+    <div class="role">
+      <div class="ico">&#127970;</div>
+      <h2>Business Owner</h2>
+      <p>Add your products and accept or reject orders.</p>
+      <a href="Owner Register.html" class="btn">Continue</a>
+    </div>
+
+    <div class="role">
+      <div class="ico">&#128692;</div>
+      <h2>Delivery Partner</h2>
+      <p>Deliver nearby orders and earn money.</p>
+      <a href="Delivery Register.html" class="btn">Continue</a>
+    </div>
+
+  </div>
+<p class="login-link">Already have an account? <a href="Login.html">Login</a></p>
+  <!-- زرار الشات -->
+  <a href="chatbot.html" class="help">Need help?</a>
+
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

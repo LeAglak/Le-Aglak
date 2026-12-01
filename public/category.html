@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shops · Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+  <div class="navy"><div class="box pagehead" style="padding-top:0">
+    <a href="Party.html" style="color:#C9D5F0">&larr; Back</a>
+    <h1 id="h" style="margin-top:8px">Shops</h1><p id="p"></p>
+  </div></div>
+  <div class="box">
+    <div class="grid" id="grid"><div class="skel"></div><div class="skel"></div></div>
+    <p id="msg" class="empty"></p>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    var INFO = {
+      Cakes: ['Custom Cakes', 'Home bakers who make cakes your way'],
+      Dresses: ['Dress Rental', 'Rent dresses for weddings, proms and parties'],
+      Decor: ['Party Decoration', 'People who decorate and set up your place']
+    };
+    var c = new URLSearchParams(location.search).get('c');
+    if (!INFO[c]) c = 'Cakes';
+    document.getElementById('h').textContent = INFO[c][0];
+    document.getElementById('p').textContent = INFO[c][1];
+    document.title = INFO[c][0] + " · Le'Aglak";
+    nav();
+    loadFavs().then(function () { return api('GET', '/api/businesses?limit=60&category=' + c); }).then(function (r) {
+      document.getElementById('grid').innerHTML = r.businesses.map(shopCard).join('');
+      if (!r.businesses.length) document.getElementById('msg').textContent = 'No shops here yet.';
+    }).catch(function (e) { document.getElementById('grid').innerHTML = ''; document.getElementById('msg').textContent = e.message; });
+  </script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

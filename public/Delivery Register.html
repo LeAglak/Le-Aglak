@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Join as a courier</title>
+  <link rel="stylesheet" href="auth.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+
+  <!-- الجزء الكحلي: كلام ترحيبي -->
+  <div class="side">
+    <span class="fl a1">&#127850;</span><span class="fl a2">&#127873;</span><span class="fl a3">&#127793;</span>
+    <b>Le'Aglak</b>
+    <h1>Deliver<br>and earn.</h1>
+    <ul>
+      <li>Use the vehicle you already have</li>
+      <li>Get orders close to you</li>
+      <li>Work on your own schedule</li>
+    </ul>
+  </div>
+
+  <!-- الفورم -->
+  <div class="main">
+    <form id="f">
+      <span class="badge">DELIVERY PARTNER</span>
+      <h2>Join as a courier</h2>
+      <label for="name">Full name</label>
+      <input id="name" type="text" placeholder="">
+      <label for="email">Email</label>
+      <input id="email" type="email" placeholder="">
+      <label for="phone">Phone</label>
+      <input id="phone" type="tel" placeholder="">
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="At least 8 characters" minlength="8">
+      <label for="vehicle">Vehicle</label>
+      <select id="vehicle">
+        <option>Bicycle</option>
+        <option>E-bike</option>
+        <option>Scooter</option>
+        <option>Motorcycle</option>
+        <option>Car</option>
+      </select>
+      <button type="submit">Create account</button>
+      <p id="err" style="color:var(--red);font-weight:bold"></p>
+      <p>Already have an account? <a href="Login.html">Log in</a> &nbsp;|&nbsp; <a href="welcome.html">Back</a></p>
+    </form>
+  </div>
+
+<script src="app.js"></script>
+<script>
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = function (id) { return document.getElementById(id).value; };
+    api('POST', '/api/register', { role: 'courier', name: v('name'), email: v('email'), phone: v('phone'), password: v('password'), vehicle: v('vehicle') })
+      .then(function (r) { location.href = home(r.role); })
+      .catch(function (err) { document.getElementById('err').textContent = err.message; });
+  });
+</script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

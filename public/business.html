@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Business · Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body data-biz="0" data-bizname="" data-pickup="0" style="padding-bottom:80px">
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+  <div class="navy">
+    <div class="box pagehead" style="padding-top:0">
+      <a href="home.html" id="back" class="muted" style="color:#C9D5F0">&larr; Back</a>
+      <div class="bizico" id="bizico"></div>
+      <h1 id="name" style="margin:8px 0 4px">Loading…</h1>
+      <p id="sub"></p>
+      <p id="rating" style="margin:6px 0"></p>
+      <span id="tags"></span><br><br>
+      <a id="chatOwner" href="chatbot.html?tab=owner" class="btn white">Chat with owner</a>
+      <a href="chatbot.html" class="btn">Ask the bot</a>
+      <button id="favBtn" class="btn" style="background:none;color:#fff;cursor:pointer;display:none" onclick="favClick()">&#9825; Save shop</button>
+    </div>
+  </div>
+
+  <div class="box">
+    <h2 id="hp">Products</h2>
+    <p id="msg" class="muted"></p>
+    <div class="grid" id="grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))"></div>
+    <h2 id="hr" style="margin-top:36px">Reviews</h2>
+    <div class="panel" id="reviews"><p class="muted">Loading…</p></div>
+  </div>
+
+  <div class="cartbar"><div class="box">
+    <span>Cart: <b id="count">0</b> items · EGP <b id="total">0</b></span>
+    <a href="cart.html" class="btn white">View cart</a>
+  </div></div>
+
+  <script src="app.js"></script>
+  <script>
+    var id = new URLSearchParams(location.search).get('id'), isFav = false;
+    var CAT_BACK = { Cakes: 1, Dresses: 1, Decor: 1 };
+    function showFav() { var b = document.getElementById('favBtn'); b.innerHTML = isFav ? '&#9829; Saved' : '&#9825; Save shop'; }
+    function favClick() { api('POST', '/api/favorites/' + document.body.dataset.biz, {}).then(function (r) { isFav = r.fav; showFav(); }).catch(fail); }
+    nav();
+    loadMe().then(function () {
+      return api('GET', '/api/businesses/' + encodeURIComponent(id || 0));
+    }).then(function (r) {
+      var b = r.business, bd = document.body;
+      if (r.closed || b.is_open === 0) { /* closed shop: customers see only this notice, no products and no cart */
+        document.title = b.name + " · Le'Aglak";
+        document.getElementById('name').textContent = b.name; document.getElementById('bizico').textContent = icon(b.category);
+        document.getElementById('sub').textContent = b.category + ' · ' + (b.address || '');
+        document.getElementById('tags').innerHTML = '<span class="tag red">Closed</span>';
+        ['chatOwner', 'favBtn'].forEach(function (x) { document.getElementById(x).style.display = 'none'; });
+        document.querySelector('.cartbar').style.display = 'none';
+        ['hp', 'hr', 'reviews'].forEach(function (x) { document.getElementById(x).style.display = 'none'; });
+        document.getElementById('msg').className = 'closedbanner'; document.getElementById('msg').innerHTML = '<b>This shop is closed right now</b>Please come back later. You can browse other shops in the meantime.<br><br><a class="btn dark" href="home.html">Browse other shops</a>';
+        return;
+      }
+      bd.dataset.biz = b.id; bd.dataset.bizname = b.name; bd.dataset.pickup = b.pickup ? '1' : '0';
+      document.title = b.name + " · Le'Aglak";
+      document.getElementById('name').textContent = b.name; document.getElementById('bizico').textContent = icon(b.category);
+      document.getElementById('sub').textContent = b.category + ' · ' + (b.address || '') + (b.hours ? ' · ' + b.hours : '');
+      document.getElementById('rating').innerHTML = b.rating ? stars(b.rating) + ' <b>' + b.rating + '</b> (' + b.review_count + ' review' + (b.review_count > 1 ? 's' : '') + ')' : 'No reviews yet';
+      var mineClosed = b.is_open === 0 ? '<span class="tag red">Closed (customers cannot see your products)</span>' : '';
+      document.getElementById('tags').innerHTML = mineClosed + (b.pickup ? '<span class="tag">Pick-up available</span>' : '') + (r.products.some(function (p) { return p.eco; }) ? '<span class="tag green">Eco packaging</span>' : '');
+      document.getElementById('chatOwner').href = 'chatbot.html?tab=owner&business=' + b.id;
+      if (CAT_BACK[b.category]) document.getElementById('back').href = 'category.html?c=' + b.category;
+      if (ME && ME.role === 'customer') { isFav = r.fav; document.getElementById('favBtn').style.display = ''; showFav(); }
+      document.getElementById('grid').innerHTML = r.products.map(function (p) {
+        return '<div class="card"><div class="photo c-' + String(b.category).replace(/\W/g, '') + '" style="height:120px;line-height:120px">' + (p.image ? '<img src="' + esc(p.image) + '" alt="">' : icon(b.category)) + '</div><div class="info">' +
+          '<h3>' + esc(p.name) + '</h3><p class="muted">' + esc(p.description || '') + '</p>' +
+          (p.eco ? '<span class="tag green">' + esc(p.pack || 'Eco packaging') + '</span>' : (p.pack ? '<span class="tag">' + esc(p.pack) + '</span>' : '')) +
+          '<div class="line" style="border:0"><b>EGP ' + p.price + '</b><button class="btn dark small" data-id="' + p.id + '" data-name="' + esc(p.name) + '" data-price="' + p.price + '" data-eco="' + (p.eco ? 1 : 0) + '" onclick="addItem(this)">Add</button></div></div></div>';
+      }).join('');
+      if (r.mine) { document.querySelectorAll('#grid button[data-id]').forEach(function (x) { x.remove(); }); var cb = document.querySelector('.cartbar'); if (cb) cb.style.display = 'none'; } /* an owner cannot order from his own shop */
+      if (!r.products.length) document.getElementById('msg').textContent = 'No products yet.';
+      document.getElementById('reviews').innerHTML = r.reviews.map(function (v) {
+        return '<div class="review">' + stars(v.rating) + ' <b>' + esc(v.customer) + '</b> <span class="muted">· ' + ago(v.created) + '</span>' + (v.text ? '<p style="margin:6px 0 0">' + esc(v.text) + '</p>' : '') +
+          (v.reply ? '<div class="reply"><b>' + esc(b.name) + ':</b> ' + esc(v.reply) + '</div>' : '') + '</div>';
+      }).join('') || '<p class="muted">No reviews yet. After your order is delivered you can rate it from the Orders page.</p>';
+    }).catch(function (e) { document.getElementById('name').textContent = 'Not found'; document.getElementById('msg').textContent = e.message; });
+  </script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

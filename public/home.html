@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+
+  <section class="wow">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+    <div class="box wow-in">
+      <div class="wow-copy">
+        <span class="wbadge"><i></i>Home businesses, delivered</span>
+        <h1>Treats, gifts and handmade finds from your neighbours</h1>
+        <p>Order cookies, crafts and party essentials from home businesses near you. Delivery or pick-up, your choice.</p>
+        <div class="searchbar glass">
+      <input class="field" id="q" placeholder="Search shops or products, e.g. cookies, candle, Giza" oninput="typing()">
+      <select class="field" id="sort" onchange="draw()">
+        <option value="id">Default order</option>
+        <option value="rating">Top rated</option>
+        <option value="price">Lowest price</option>
+        <option value="new">Newest</option>
+      </select>
+    </div>
+        <div class="pills"><span>&#128692; Delivery from EGP 15</span><span>&#9851;&#65039; Eco rewards</span><span>&#127968; Pick-up available</span></div>
+      </div>
+      <div class="wow-art">
+        <div class="track glass">
+          <div class="tk-top"><b>Order on the way</b><span class="live">&#9679; Live</span></div>
+          <div class="route"><div class="rl"><u></u><em>&#128692;</em></div></div>
+          <div class="ph-steps"><span class="on">Received</span><span class="on">Preparing</span><span class="on">On the way</span><span>Done</span></div>
+        </div>
+        <div class="promo eco glass">
+          <h3 id="ecoTitle">5 more eco items for free delivery</h3>
+          <div class="bar"><div id="ecoBar" style="width:0"></div></div>
+          <p id="ecoText">0 of 5 items collected</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="marquee"><div><span>Fresh from home kitchens</span><span>Handmade with care</span><span>Eco packaging rewards</span><span>Free delivery after 5 eco items</span><span>Fresh from home kitchens</span><span>Handmade with care</span><span>Eco packaging rewards</span><span>Free delivery after 5 eco items</span></div></div>
+  <div class="box" id="list">
+    <!-- category chips + filters. Add a chip: copy one line and change data-c -->
+    <div id="chips">
+      <div class="cats">
+        <span class="chip on" data-c=""><i>&#128717;&#65039;</i>All</span>
+        <span class="chip" data-c="Bakery"><i>&#129360;</i>Bakery</span>
+        <span class="chip" data-c="Handmade"><i>&#129526;</i>Handmade</span>
+        <span class="chip" data-c="Gifts"><i>&#127873;</i>Gifts</span>
+        <span class="chip" data-c="Plants"><i>&#127793;</i>Plants</span>
+        <a href="Party.html"><i>&#127881;</i>Party</a>
+      </div>
+      <div class="chips">
+        <span class="chip" data-f="eco">Eco packaging</span>
+        <span class="chip" data-f="pickup">Pick-up</span>
+        <span class="chip" data-f="fav" id="favChip" style="display:none">&#9829; Saved</span>
+      </div>
+    </div>
+    <h2 id="count">Businesses near you</h2>
+    <div class="grid" id="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+    <p id="msg" class="empty"></p>
+    <p style="text-align:center"><button id="more" class="btn light" style="display:none" onclick="load(true)">Show more shops</button></p>
+  </div>
+
+  <div class="box reveal" id="top5" style="display:none">
+    <h2 class="sec-title">Five-star favourites</h2>
+    <p class="sec-sub">The shops customers rate highest. Tap a card to flip it.</p>
+    <div class="flips" id="flips"></div>
+  </div>
+
+  <div class="box reveal">
+    <h2 class="sec-title">How it works</h2>
+    <p class="sec-sub">From a neighbour's kitchen to your door in three steps.</p>
+    <div class="how">
+      <div><b class="n">1</b><i>&#128269;</i><h3>Find a shop</h3><p>Search by product, city or category and compare ratings.</p></div>
+      <div><b class="n">2</b><i>&#128722;</i><h3>Place your order</h3><p>Pick delivery or pick-up and pay the way you prefer.</p></div>
+      <div><b class="n">3</b><i>&#127873;</i><h3>Enjoy it fresh</h3><p>Track the order and rate the shop when it arrives.</p></div>
+    </div>
+  </div>
+  <div class="box reveal"><div class="cta"><div><h2>Collect 5 eco items, get free delivery</h2><p>Choose products with recycled or reusable packaging and we cover your next delivery.</p></div><a href="#list" class="btn white">Start shopping</a></div></div>
+  
+  <script src="app.js"></script>
+  <script>
+    var cat = '', on = {}, page = 1, pages = 1, timer = null, seq = 0, total = 0;
+    /* the database does the searching, so the page stays fast with many shops */
+    function load(more) {
+      if (!more) page = 1; else page++;
+      var my = ++seq, p = ['page=' + page, 'limit=24', 'sort=' + encodeURIComponent(document.getElementById('sort').value)];
+      var q = document.getElementById('q').value.trim();
+      if (q) p.push('q=' + encodeURIComponent(q));
+      if (cat) p.push('category=' + encodeURIComponent(cat)); else p.push('party=0');
+      if (on.eco) p.push('eco=1'); if (on.pickup) p.push('pickup=1'); if (on.fav) p.push('fav=1');
+      api('GET', '/api/businesses?' + p.join('&')).then(function (r) {
+        if (my !== seq) return; /* an older search finished late: ignore it */
+        pages = r.pages; total = r.total;
+        var h = r.businesses.map(shopCard).join('');
+        if (!more) {
+          if (!cat && !q && !on.eco && !on.pickup && !on.fav) h += '<a href="Party.html" class="card"><div class="photo">' + icon('Party') + '</div><div class="info"><h3>Party Corner</h3><p class="muted">Dresses, cakes and decor</p><span class="tag">Party</span></div></a>';
+          document.getElementById('grid').innerHTML = h;
+        } else document.getElementById('grid').insertAdjacentHTML('beforeend', h);
+        document.getElementById('count').textContent = total ? total + ' business' + (total > 1 ? 'es' : '') + ' near you' : 'Businesses near you';
+        document.getElementById('msg').textContent = total || h ? '' : on.fav ? 'You have not saved any shop yet. Tap the heart on a shop.' : 'Nothing matches your search. Try another word.';
+        document.getElementById('more').style.display = page < pages ? 'inline-block' : 'none';
+      }).catch(function (e) { document.getElementById('grid').innerHTML = ''; document.getElementById('msg').textContent = e.message; });
+    }
+    function draw() { load(false); } /* toggleFav() calls draw() */
+    function typing() { clearTimeout(timer); timer = setTimeout(draw, 300); }
+    document.getElementById('chips').addEventListener('click', function (e) {
+      var c = e.target.closest('.chip'); if (!c) return;
+      if (c.dataset.f) { on[c.dataset.f] = !on[c.dataset.f]; c.classList.toggle('on', on[c.dataset.f]); }
+      else { cat = c.dataset.c; document.querySelectorAll('[data-c]').forEach(function (x) { x.classList.toggle('on', x === c); }); }
+      draw();
+    });
+
+    /* five-star flip carousel: shops rated 4.5 or more, flips by tap and moves on its own */
+    function loadTop() {
+      api('GET', '/api/businesses?page=1&limit=12&sort=rating&party=0').then(function (r) {
+        var list = r.businesses.filter(function (b) { return b.rating >= 4.5 && b.is_open !== 0; }).slice(0, 8); if (!list.length) return;
+        document.getElementById('flips').innerHTML = list.map(function (b) {
+          return '<div class="flip" tabindex="0" role="button" aria-label="Flip card for ' + esc(b.name) + '" onclick="this.classList.toggle(\'on\')" onkeydown="if(event.key===\'Enter\')this.classList.toggle(\'on\')"><div class="fi">' +
+            '<div class="ff front c-' + String(b.category).replace(/\W/g, '') + '"><div class="em">' + icon(b.category) + '</div><h3>' + esc(b.name) + '</h3><div class="big">' + stars(5) + '</div><b>' + b.rating + '</b> <span class="muted">(' + b.review_count + ' reviews)</span><small>Tap to flip</small></div>' +
+            '<div class="ff back"><h3>' + esc(b.name) + '</h3><p>' + esc(b.category) + ' \u00B7 ' + esc(b.address || '') + '</p><p class="stars">' + stars(b.rating) + ' ' + b.rating + '</p>' + (b.from_price != null ? '<p>Items from <b>EGP ' + b.from_price + '</b></p>' : '') +
+            '<p>' + (b.eco_products ? '<span class="tag green">Eco packaging</span>' : '') + (b.pickup ? '<span class="tag">Pick-up</span>' : '') + '</p><a class="btn white" href="business.html?id=' + b.id + '">Visit shop</a></div></div></div>';
+        }).join('');
+        document.getElementById('top5').style.display = '';
+        var box = document.getElementById('flips'), cards = box.children, i = 0, paused = false;
+        ['mouseenter', 'touchstart', 'focusin'].forEach(function (e) { box.addEventListener(e, function () { paused = true; }, { passive: true }); });
+        ['mouseleave', 'focusout'].forEach(function (e) { box.addEventListener(e, function () { paused = false; }); });
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        setInterval(function () {
+          if (paused || document.hidden) return;
+          var r = box.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; /* only while on screen */
+          [].forEach.call(cards, function (c) { c.classList.remove('on'); });
+          i = (i + 1) % cards.length; var c = cards[i];
+          box.scrollTo({ left: c.offsetLeft - (box.clientWidth - c.clientWidth) / 2, behavior: 'smooth' });
+          setTimeout(function () { c.classList.add('on'); }, 800);
+          setTimeout(function () { c.classList.remove('on'); }, 3200);
+        }, 4600);
+      }).catch(function () {});
+    }
+    loadTop();
+    nav();
+    loadMe().then(function () {
+      if (ME && ME.role === 'customer') document.getElementById('favChip').style.display = '';
+      return loadFavs();
+    }).then(function () { draw(); });
+  </script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

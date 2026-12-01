@@ -1,0 +1,67 @@
+/* Login and register pages */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; display: flex; flex-wrap: wrap; min-height: 100vh; color: #0B1F4B; -webkit-font-smoothing: antialiased; }
+.side { flex: 1; min-width: 300px; background: linear-gradient(150deg, #0B1F4B 0%, #12306E 100%); color: #fff; padding: 56px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+.side::before { content: ""; position: absolute; width: 340px; height: 340px; border-radius: 50%; background: rgba(255,255,255,.06); top: -110px; right: -110px; }
+.side::after { content: ""; position: absolute; width: 260px; height: 260px; border-radius: 50%; background: rgba(46,204,113,.22); bottom: -90px; left: -90px; }
+.side > * { position: relative; z-index: 1; }
+.side > b { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.side h1 { font-size: 42px; margin: 18px 0; line-height: 1.12; letter-spacing: -.03em; font-weight: 800; }
+.side ul { padding: 0; margin: 8px 0 0; }
+.side li { margin: 14px 0; font-size: 16px; list-style: none; color: #DCE5F8; }
+.side li::before { content: "\2713"; display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; margin-right: 12px; border-radius: 50%; background: rgba(46,204,113,.2); color: #2ECC71; font-size: 12px; font-weight: 700; }
+.main { flex: 1; min-width: 320px; background: #F5F7FB; display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
+form { width: 100%; max-width: 420px; background: #fff; border: 1px solid #E1E7F3; border-radius: 18px; padding: 34px; box-shadow: 0 8px 30px rgba(11,31,75,.08); }
+.badge { display: inline-block; background: #E4F5EC; color: #0F7A53; font-weight: 700; font-size: 12px; letter-spacing: .04em; padding: 5px 12px; border-radius: 20px; }
+form h2 { font-size: 26px; margin: 14px 0 4px; letter-spacing: -.02em; }
+label { display: block; margin: 16px 0 6px; font-weight: 600; font-size: 14px; }
+input, select { width: 100%; padding: 12px 14px; border: 1.5px solid #E1E7F3; background: #fff; border-radius: 10px; font-size: 15px; font-family: inherit; color: #0B1F4B; transition: border-color .15s, box-shadow .15s; }
+input:focus, select:focus { border-color: #2ECC71; box-shadow: 0 0 0 3px rgba(46,204,113,.18); outline: none; }
+button { width: 100%; margin-top: 24px; padding: 14px; background: #0B1F4B; color: #fff; border: 0; border-radius: 10px; font-weight: 700; font-size: 15.5px; font-family: inherit; cursor: pointer; transition: background .15s, transform .15s; }
+button:hover { background: #12306E; transform: translateY(-1px); }
+a { color: #0B1F4B; font-weight: 600; }
+#err { color: #A32020; font-weight: 600; font-size: 14px; }
+@media (max-width: 640px) { .side { padding: 32px 24px; } .side h1 { font-size: 32px; } form { padding: 24px; } }
+
+@keyframes drift { 0%, 100% { transform: translate(0,0); } 50% { transform: translate(26px,20px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.side::before { animation: drift 9s ease-in-out infinite; } .side::after { animation: drift 11s ease-in-out infinite reverse; }
+form { animation: rise .55s cubic-bezier(.2,.7,.2,1) both; }
+.side h1, .side li { animation: rise .6s both; } .side li:nth-child(2) { animation-delay: .12s; } .side li:nth-child(3) { animation-delay: .24s; }
+button:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+@keyframes floaty { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-16px) rotate(4deg); } }
+.side { background: radial-gradient(500px 300px at 90% 0, rgba(46,204,113,.25), transparent 60%), linear-gradient(150deg, #071536 0%, #12306E 100%); }
+.side > b { display: inline-flex; align-items: center; gap: 10px; } .side > b::before { content: "L"; width: 34px; height: 34px; line-height: 34px; text-align: center; border-radius: 10px; background: #0F7A53; font-size: 19px; }
+.side .fl { position: absolute; font-size: 40px; opacity: .3; animation: floaty 5s ease-in-out infinite; z-index: 1; }
+.side .a1 { right: 12%; top: 14%; } .side .a2 { right: 22%; bottom: 18%; animation-delay: -1.5s; } .side .a3 { left: 10%; bottom: 12%; animation-delay: -3s; font-size: 32px; }
+.main { background: radial-gradient(600px 400px at 0 100%, rgba(46,204,113,.08), transparent 60%), #F5F7FB; }
+
+/* show / hide password */
+.pw { position: relative; display: block; }
+.pw > input { padding-right: 48px; }
+button.pw-eye { position: absolute; top: 0; right: 0; width: 46px; height: 100%; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 0 10px 10px 0; color: #5B6B8C; cursor: pointer; transform: none; box-shadow: none; }
+button.pw-eye:hover { background: none; color: #0B1F4B; transform: none; }
+button.pw-eye:focus-visible { outline: 2px solid #2ECC71; outline-offset: -2px; }
+
+/* ===== Arabic / right-to-left ===== */
+[dir="rtl"] body { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif; }
+[dir="rtl"] .side li::before { margin-right: 0; margin-left: 12px; }
+[dir="rtl"] input[type="email"], [dir="rtl"] input[type="tel"], [dir="rtl"] input[type="password"] { direction: ltr; text-align: right; }
+[dir="rtl"] .pw > input { padding-right: 12px; padding-left: 48px; }
+[dir="rtl"] button.pw-eye { right: auto; left: 0; border-radius: 10px 0 0 10px; }
+
+/* ===== Dark mode (theme.js puts data-theme="dark" on <html>). Edit these colors to restyle it ===== */
+:root { --red: #9B1C1C; --ok: #1F6B3A; }
+[data-theme="dark"] { color-scheme: dark; --red: #FF8F8F; --ok: #4ADE9A; }
+[data-theme="dark"] body, [data-theme="dark"] a { color: #E8EEFB; }
+[data-theme="dark"] .main { background: radial-gradient(600px 400px at 0 100%, rgba(46,204,113,.08), transparent 60%), #0A1022; }
+[data-theme="dark"] form { background: #131C36; border-color: #26335A; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+[data-theme="dark"] input, [data-theme="dark"] select { background: #0E1630; border-color: #2D3C66; color: #E8EEFB; }
+[data-theme="dark"] .badge { background: #12382B; color: #4ADE9A; }
+[data-theme="dark"] button:not(.pw-eye) { background: #2F5BD0; }
+[data-theme="dark"] button:not(.pw-eye):hover { background: #3D6BE6; }
+[data-theme="dark"] button.pw-eye { color: #9AA8C9; }
+[data-theme="dark"] button.pw-eye:hover { color: #E8EEFB; }
+[data-theme="dark"] #err { color: var(--red); }

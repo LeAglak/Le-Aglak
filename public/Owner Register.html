@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open your business</title>
+  <link rel="stylesheet" href="auth.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+
+  <!-- الجزء الكحلي: كلام ترحيبي -->
+  <div class="side">
+    <span class="fl a1">&#127850;</span><span class="fl a2">&#127873;</span><span class="fl a3">&#127793;</span>
+    <b>Le'Aglak</b>
+    <h1>Grow your<br>home business.</h1>
+    <ul>
+      <li>Open your shop in minutes</li>
+      <li>Accept orders from nearby customers</li>
+      <li>Reach more people without a store</li>
+    </ul>
+  </div>
+
+  <!-- الفورم -->
+  <div class="main">
+    <form id="f">
+      <span class="badge">BUSINESS OWNER</span>
+      <h2>Open your business</h2>
+      <label for="name">Full name</label>
+      <input id="name" type="text" placeholder="">
+      <label for="email">Email</label>
+      <input id="email" type="email" placeholder="">
+      <label for="phone">Phone</label>
+      <input id="phone" type="tel" placeholder="">
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="At least 8 characters" minlength="8">
+      <label for="business">Business name</label>
+      <input id="business" type="text" placeholder="e.g. Dina's Cookies">
+      <label for="address">Business address</label>
+      <input id="address" type="text" placeholder="">
+      <label for="city">City</label>
+      <select id="city" required><option value="">Choose your city</option><option>Cairo</option><option>Giza</option><option>Alexandria</option><option>Ismailia</option><option>Port Said</option><option>Suez</option><option>Sharqia</option><option>Dakahlia</option><option>Gharbia</option><option>Qalyubia</option><option>Monufia</option><option>Beheira</option><option>Kafr El Sheikh</option><option>Damietta</option><option>Fayoum</option><option>Beni Suef</option><option>Minya</option><option>Assiut</option><option>Sohag</option><option>Qena</option><option>Luxor</option><option>Aswan</option><option>Red Sea</option><option>Matrouh</option><option>North Sinai</option><option>South Sinai</option><option>New Valley</option></select>
+      <label for="category">Category</label>
+      <select id="category">
+        <option>Bakery</option><option>Handmade</option><option>Gifts</option><option>Plants</option>
+        <option>Cakes</option><option>Dresses</option><option>Decor</option><option>Other</option>
+      </select>
+      <label><input id="pickup" type="checkbox" style="width:auto"> I allow pick-up from my place</label>
+      <button type="submit">Create account</button>
+      <p id="err" style="color:var(--red);font-weight:bold"></p>
+      <p>Already have an account? <a href="Login.html">Log in</a> &nbsp;|&nbsp; <a href="welcome.html">Back</a></p>
+    </form>
+  </div>
+
+<script src="app.js"></script>
+<script>
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = function (id) { return document.getElementById(id).value; };
+    api('POST', '/api/register', { role: 'owner', name: v('name'), email: v('email'), phone: v('phone'), password: v('password'),
+        business: v('business'), address: v('address'), city: v('city'), category: v('category'), pickup: document.getElementById('pickup').checked })
+      .then(function (r) { location.href = home(r.role); })
+      .catch(function (err) { document.getElementById('err').textContent = err.message; });
+  });
+</script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

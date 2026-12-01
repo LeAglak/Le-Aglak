@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My shop &amp; competitors · Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+  <div class="navy"><div class="box pagehead"><h1>My shop &amp; competitors</h1><p>See your shop the way customers see it, and look at other shops in your category.</p></div></div>
+
+  <div class="box">
+    <div class="row" style="gap:8px;margin-bottom:18px">
+      <button class="btn dark" id="tabMine" onclick="tab('mine')">My shop</button>
+      <button class="btn light" id="tabComp" onclick="tab('comp')">Competitors</button>
+      <button class="btn light" id="tabAll" onclick="tab('all')">All shops (order)</button>
+      <a class="btn light" href="owner-dashboard.html">&larr; Back to dashboard</a>
+    </div>
+
+    <!-- 1) my shop, as customers see it -->
+    <div id="mine">
+      <div class="panel" id="mineHead"><p class="muted">Loading…</p></div>
+      <h2>My products</h2>
+      <p class="muted" id="mineMsg"></p>
+      <div class="grid" id="mineGrid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))"></div>
+    </div>
+
+    <!-- 3) every other shop: the owner can order from them like a customer -->
+    <div id="all" style="display:none">
+      <div class="panel"><b>All shops on Le'Aglak</b><p class="muted" style="margin:6px 0 0">You can order from any other shop like a customer. Open a shop, add products to the cart and check out. Your own shop is not listed.</p>
+        <input class="field" id="allQ" placeholder="Search shops or products" oninput="clearTimeout(window.aT); window.aT = setTimeout(loadAll, 300)" style="margin-top:10px"></div>
+      <p class="muted" id="allMsg"></p>
+      <div class="grid" id="allGrid"></div>
+    </div>
+
+    <!-- 2) competitors -->
+    <div id="comp" style="display:none">
+      <div class="panel" id="compHead"><p class="muted">Loading…</p></div>
+      <p class="muted" id="compMsg"></p>
+      <div class="grid" id="compGrid"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    var MINE = null, COMP = null;
+    function tab(t) {
+      ['mine', 'comp', 'all'].forEach(function (x) {
+        document.getElementById(x).style.display = t === x ? '' : 'none';
+        document.getElementById('tab' + { mine: 'Mine', comp: 'Comp', all: 'All' }[x]).className = 'btn ' + (t === x ? 'dark' : 'light');
+      });
+      if (t === 'comp' && !COMP) loadComp();
+      if (t === 'comp' && COMP) drawCompHead();
+      if (t === 'all') loadAll();
+    }
+    /* every approved shop except mine, with the same card as the home page */
+    function loadAll() {
+      var q = document.getElementById('allQ').value.trim();
+      api('GET', '/api/businesses?limit=60&party=0' + (q ? '&q=' + encodeURIComponent(q) : '')).then(function (r) {
+        var list = r.businesses.filter(function (b) { return !MINE || b.id !== MINE.id; });
+        document.getElementById('allGrid').innerHTML = list.map(function (b) { return shopCard(b); }).join('');
+        document.getElementById('allMsg').innerHTML = list.length ? list.length + ' shop' + (list.length === 1 ? '' : 's') + ' · <a href="home.html"><b>Open the home page</b></a> for categories and filters.' : 'No other shops found.';
+      }).catch(function (e) { document.getElementById('allMsg').textContent = e.message; });
+    }
+    function avg(list) { return list.length ? Math.round(list.reduce(function (s, x) { return s + x; }, 0) / list.length) : null; }
+    function cls(cat) { return String(cat).replace(/\W/g, ''); }
+
+    /* ---- my shop: same cards a customer sees, plus a "hidden" tag for products only the owner sees ---- */
+    function loadMine() {
+      api('GET', '/api/my/business').then(function (r) {
+        MINE = r.business;
+        return api('GET', '/api/businesses/' + MINE.id);
+      }).then(function (r) {
+        var b = r.business, prods = r.products, visible = prods.filter(function (p) { return p.available; });
+        document.getElementById('mineHead').innerHTML =
+          '<div class="statusbar"><span><b style="font-size:20px">' + icon(b.category) + ' ' + esc(b.name) + '</b><br><span class="muted">' + esc(b.category) + ' · ' + esc(b.address || '') + (b.hours ? ' · ' + esc(b.hours) : '') + '</span><br>' +
+          (b.rating ? stars(b.rating) + ' <b>' + b.rating + '</b> (' + b.review_count + ' reviews)' : '<span class="muted">No reviews yet</span>') + '</span>' +
+          '<span>' + (b.is_open === 0 ? '<span class="tag red">Closed</span>' : '<span class="tag green">Open</span>') + (b.approved ? '' : '<span class="tag">Waiting for approval</span>') +
+          '<br><br><a class="btn dark" href="business.html?id=' + b.id + '">Open my shop page</a> <a class="btn light" href="owner-dashboard.html">Edit products</a></span></div>' +
+          '<p class="muted" style="margin:10px 0 0">' + visible.length + ' product' + (visible.length === 1 ? '' : 's') + ' visible to customers' + (prods.length > visible.length ? ' · ' + (prods.length - visible.length) + ' hidden' : '') + '.</p>';
+        document.getElementById('mineGrid').innerHTML = prods.map(function (p) {
+          return '<div class="card"' + (p.available ? '' : ' style="opacity:.6"') + '><div class="photo c-' + cls(b.category) + '" style="height:140px;line-height:140px">' + (p.image ? '<img src="' + esc(p.image) + '" alt="">' : icon(b.category)) + '</div><div class="info">' +
+            '<h3>' + esc(p.name) + '</h3><p class="muted">' + esc(p.description || '') + '</p>' +
+            (p.eco ? '<span class="tag green">' + esc(p.pack || 'Eco packaging') + '</span>' : (p.pack ? '<span class="tag">' + esc(p.pack) + '</span>' : '')) + (p.available ? '' : '<span class="tag red">Hidden from customers</span>') +
+            '<div class="line" style="border:0"><b>EGP ' + p.price + '</b></div></div></div>';
+        }).join('');
+        if (!prods.length) document.getElementById('mineMsg').innerHTML = 'You have not added any products yet. <a href="owner-dashboard.html"><b>Add your first product</b></a>';
+        MINE.avgPrice = avg(visible.map(function (p) { return p.price; }));
+        if (COMP) drawCompHead();
+      }).catch(function (e) { document.getElementById('mineHead').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; });
+    }
+
+    /* ---- competitors: other approved shops in my category ---- */
+    function loadComp() {
+      api('GET', '/api/my/competitors').then(function (r) {
+        COMP = r;
+        drawCompHead();
+        document.getElementById('compGrid').innerHTML = r.competitors.map(function (c) {
+          var prods = c.products.map(function (p) {
+            return '<div class="mini">' + (p.image ? '<img src="' + esc(p.image) + '" alt="">' : '<span class="ph">' + icon(c.category) + '</span>') + '<span class="grow">' + esc(p.name) + '</span><b>EGP ' + p.price + '</b></div>';
+          }).join('') || '<p class="muted">No products yet.</p>';
+          return '<div class="card"><div class="info"><div class="top"><h3>' + esc(c.name) + '</h3>' + (c.rating ? '<span class="rate">★ ' + c.rating + '</span>' : '<span class="rate new">New</span>') + '</div>' +
+            '<p class="meta">' + esc(c.address || '') + (c.review_count ? ' · ' + c.review_count + ' reviews' : '') + '</p>' +
+            (c.is_open === 0 ? '<span class="tag red">Closed</span>' : '<span class="tag green">Open</span>') + (c.pickup ? '<span class="tag">Pick-up</span>' : '') + (c.eco_products ? '<span class="tag green">Eco packaging</span>' : '') +
+            (c.from_price != null ? '<span class="tag">From EGP ' + c.from_price + '</span>' : '') +
+            '<div style="margin-top:10px">' + prods + '</div>' +
+            (c.is_open === 0 ? '' : '<p style="margin:12px 0 0"><a class="btn light small" href="business.html?id=' + c.id + '">Open shop page</a></p>') + '</div></div>';
+        }).join('');
+        if (!r.competitors.length) document.getElementById('compMsg').textContent = 'No other shops in "' + r.category + '" yet. You are the first one here!';
+      }).catch(function (e) { document.getElementById('compHead').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; });
+    }
+    function drawCompHead() {
+      if (!COMP) return;
+      var all = []; COMP.competitors.forEach(function (c) { c.products.forEach(function (p) { all.push(p.price); }); });
+      var rated = COMP.competitors.filter(function (c) { return c.rating; }).map(function (c) { return c.rating; });
+      var mine = MINE || {}, market = avg(all), mr = rated.length ? (rated.reduce(function (s, x) { return s + x; }, 0) / rated.length).toFixed(1) : null;
+      document.getElementById('compHead').innerHTML = '<h3 style="margin:0 0 6px">' + COMP.competitors.length + ' other shop' + (COMP.competitors.length === 1 ? '' : 's') + ' in ' + esc(COMP.category) + '</h3>' +
+        '<p class="muted" style="margin:0">' + (market != null ? 'Average product price here: <b>EGP ' + market + '</b>' + (mine.avgPrice != null ? ' · yours: <b>EGP ' + mine.avgPrice + '</b>' : '') + '. ' : '') +
+        (mr ? 'Average rating: <b>' + mr + ' ★</b>.' : '') + '</p>';
+    }
+    nav();
+    requireRole('owner').then(function () { loadMine(); var t = new URLSearchParams(location.search).get('tab'); if (t === 'comp' || t === 'all') tab(t); });
+  </script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

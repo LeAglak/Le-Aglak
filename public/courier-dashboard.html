@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Courier dashboard · Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+  <div class="navy">
+    <div class="box pagehead"><h1>Courier dashboard</h1><p>Pick up ready orders and deliver them.</p></div>
+  </div>
+  <div class="box two">
+    <div class="panel"><h3>Orders ready for delivery</h3><div id="ready"></div></div>
+    <div>
+      <div class="panel"><h3>Live location</h3>
+        <p id="shareMsg" class="muted" style="margin:0">Your location is shared with the customer and the shop only while you carry an order.</p></div>
+      <div class="panel"><h3>Your vehicle</h3>
+        <select class="field" id="veh" onchange="setVehicle(this.value)">
+          <option>Bicycle</option><option>E-bike</option><option>Scooter</option><option>Motorcycle</option><option>Car</option>
+        </select>
+        <p class="muted">You only see orders that fit your vehicle.</p>
+      </div>
+      <div class="panel"><h3>Your earnings</h3><p style="font-size:28px;margin:0"><b id="earn">EGP 0</b></p><p class="muted" id="cnt"></p></div>
+    </div>
+  </div>
+  <script src="app.js"></script>
+  <script>nav();</script>
+  <script>
+    var RANK = ['Bicycle', 'E-bike', 'Scooter', 'Motorcycle', 'Car'];
+    function load() {
+      api('GET', '/api/courier/orders').then(function (r) {
+        var h = '';
+        r.active.forEach(function (o) {
+          var names = o.items.map(function (x) { return (x.qty > 1 ? x.qty + ' × ' : '') + x.name; }).join(', ');
+          h += '<div class="line"><span><b>' + esc(o.biz) + '</b> <span class="tag green">Yours</span><br><span class="muted">Pick up: ' + esc(o.biz_address || '') + '<br>To: ' + esc(o.address) + '<br>' + esc(names) + '<br>Customer: <a href="tel:' + esc(o.phone || '') + '"><b>' + esc(o.phone || 'no phone') + '</b></a> · ' +
+               (/^cash/i.test(o.pay) ? 'Collect EGP ' + o.total + ' cash' : 'Paid: ' + esc(o.pay)) + ' · you earn EGP ' + o.courier_pay + '</span></span>' +
+               '<span><a class="btn light small" href="track.html?id=' + o.id + '">&#128205; Map</a> <button class="btn dark" onclick="deliver(' + o.id + ')">Delivered</button> <button class="btn light small" onclick="release(' + o.id + ')">Give back</button></span></div>';
+        });
+        r.ready.forEach(function (o) {
+          h += '<div class="line"><span><b>' + esc(o.biz) + '</b><br><span class="muted">From: ' + esc(o.biz_address || '') + '<br>' + (o.distance_km != null ? '~' + o.distance_km + ' km · ' : '') + esc(o.vehicle) + ' order · you earn EGP ' + o.courier_pay + '<br>The customer\'s address and phone show after you take it.</span></span>' +
+               '<button class="btn light" onclick="take(' + o.id + ')">Take order</button></div>';
+        });
+        document.getElementById('ready').innerHTML = h || '<p class="muted">No orders waiting for you right now.</p>';
+        shareLocation(r.active.length > 0);
+        document.getElementById('earn').textContent = 'EGP ' + r.earnings;
+        document.getElementById('cnt').textContent = r.done + ' deliveries completed';
+      }).catch(fail);
+    }
+    /* live location: while the courier carries an order, his position goes to the server every ~8 seconds
+       (the customer and the shop owner see it on the tracking map) */
+    var watchId = null, lastSent = 0;
+    function shareLocation(on) {
+      var m = document.getElementById('shareMsg');
+      if (!on) { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } m.textContent = 'Your location is shared with the customer and the shop only while you carry an order.'; return; }
+      if (watchId != null) return;
+      if (!navigator.geolocation) { m.textContent = 'Your browser cannot share a location, so the customer cannot follow you on the map.'; return; }
+      m.innerHTML = '<span class="tag green">&#9679; Sharing your live location</span> Keep this page open.';
+      watchId = navigator.geolocation.watchPosition(function (p) {
+        if (Date.now() - lastSent < 8000) return; lastSent = Date.now();
+        api('POST', '/api/courier/location', { lat: p.coords.latitude, lng: p.coords.longitude }).catch(function () {});
+      }, function () { m.textContent = 'Allow location access in your browser so the customer can follow you on the map.'; }, { enableHighAccuracy: true, maximumAge: 5000 });
+    }
+    function take(id) { api('POST', '/api/courier/orders/' + id + '/take', {}).then(load).catch(function (e) { toast(e.message); load(); }); }
+    function release(id) { if (confirm('Give this order back so another courier can take it?')) api('POST', '/api/courier/orders/' + id + '/release', {}).then(load).catch(fail); }
+    function deliver(id) { api('POST', '/api/courier/orders/' + id + '/deliver', {}).then(load).catch(fail); }
+    function setVehicle(v) { api('PATCH', '/api/me', { vehicle: v }).then(load).catch(fail); }
+    requireRole('courier').then(function (u) {
+      document.getElementById('veh').value = u.vehicle || 'Bicycle';
+      load(); setInterval(load, 8000);
+    });
+  </script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>

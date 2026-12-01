@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your cart · Le'Aglak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+  <div class="topbar"><div class="box row" id="nav"></div></div>
+  <div class="navy"><div class="box pagehead"><h1>Your cart</h1><p>Review your items, choose delivery or pick-up, and place the order.</p></div></div>
+  <div class="box two">
+    <div class="panel">
+      <h3>Items</h3>
+      <div id="items"></div>
+      <p id="empty" class="muted" style="display:none">Your cart is empty. <a href="home.html"><b>Browse businesses</b></a></p>
+    </div>
+    <div class="panel" id="checkout">
+      <h3>Checkout</h3>
+      <label><input type="radio" name="mode" value="delivery" checked> Delivery</label>
+      &nbsp;&nbsp;
+      <label id="pickLabel"><input type="radio" name="mode" value="pickup"> Pick-up</label>
+      <p id="pickNote" class="muted" style="display:none">This business does not allow pick-up.</p>
+
+      <div id="pickupBox" class="panel" style="display:none;background:var(--bg)"><b>Pick up from</b><br><span id="shopName"></span><br><span class="muted" id="shopAddr"></span><br><a class="btn light small" id="shopMap" target="_blank" rel="noopener" href="#" style="display:none;margin-top:6px">Open in Maps</a></div>
+
+      <div id="deliveryBox">
+        <label for="city"><b>Your city</b></label>
+        <select class="field" id="city"><option value="">Choose your city</option><option>Cairo</option><option>Giza</option><option>Alexandria</option><option>Ismailia</option><option>Port Said</option><option>Suez</option><option>Sharqia</option><option>Dakahlia</option><option>Gharbia</option><option>Qalyubia</option><option>Monufia</option><option>Beheira</option><option>Kafr El Sheikh</option><option>Damietta</option><option>Fayoum</option><option>Beni Suef</option><option>Minya</option><option>Assiut</option><option>Sohag</option><option>Qena</option><option>Luxor</option><option>Aswan</option><option>Red Sea</option><option>Matrouh</option><option>North Sinai</option><option>South Sinai</option><option>New Valley</option></select>
+        <p id="cityMsg" class="tag red" style="display:none;margin:6px 0"></p>
+        <label for="addr"><b>Delivery address</b></label>
+        <input class="field" id="addr" placeholder="Street, building, floor" maxlength="200">
+        <button class="btn light small" type="button" id="gpsBtn" onclick="useLocation()" style="margin:4px 0 10px">Use my location for an exact fee</button>
+        <p id="gpsMsg" class="muted" style="margin:0 0 8px"></p>
+        <label for="dist"><b>Distance from the business</b></label>
+        <select class="field" id="dist">
+          <option value="1">Under 2 km</option>
+          <option value="3">2 to 4 km</option>
+          <option value="5">4 to 6 km</option>
+          <option value="8">6 to 10 km</option>
+          <option value="12">More than 10 km</option>
+        </select>
+        <p class="muted" style="margin:0 0 8px">If you share your location and the shop has set theirs, the server works the distance out itself.</p>
+        <p id="veh" class="tag green" style="display:inline-block"></p>
+        <label id="rewardLabel" style="display:none"><br><input type="checkbox" id="reward"> Use my free delivery reward</label>
+      </div>
+
+      <label for="phone"><b>Phone (the shop and courier may call you)</b></label>
+      <input class="field" id="phone" type="tel" placeholder="01xxxxxxxxx" maxlength="20">
+
+      <label for="pay"><b>Payment</b></label>
+      <select class="field" id="pay">
+        <option>Cash on delivery / pick-up</option>
+        <option>Mobile wallet</option>
+        <option>Card</option>
+      </select>
+
+      <label for="promo"><b>Promo code</b></label>
+      <div class="send" style="margin:6px 0 4px"><input class="field" id="promo" placeholder="e.g. WELCOME10" style="text-transform:uppercase"><button class="btn light" onclick="applyPromo()">Apply</button></div>
+      <p id="promoMsg" class="muted" style="margin:0 0 12px"></p>
+
+      <div class="line"><span>Items</span><b id="sub">EGP 0</b></div>
+      <div class="line" id="discLine" style="display:none"><span>Discount <span class="tag green" id="discCode"></span></span><b id="disc" style="color:var(--green)">EGP 0</b></div>
+      <div class="line"><span>Delivery</span><b id="fee">EGP 0</b></div>
+      <div class="line"><span>Total</span><b id="tot">EGP 0</b></div>
+      <p class="muted" id="ecoNote"></p>
+      <button class="btn dark" id="placeBtn" style="width:100%;margin-top:10px" onclick="place()">Place order</button>
+    </div>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    var items = cart(), ME2 = null, promo = null, gps = null, shop = null; /* shop = the business of the cart: name, address, city */
+    var AREAS = [['Cairo', 'Giza']]; /* same delivery area as on the server (lib/rules.js) */
+    function areaOf(c) { for (var i = 0; i < AREAS.length; i++) if (AREAS[i].indexOf(c) > -1) return AREAS[i][0]; return c; }
+    function sameArea(a, b) { return !!a && !!b && areaOf(a) === areaOf(b); }
+    /* delivery is impossible when the customer's city is outside the shop's area */
+    function farAway() { var c = document.getElementById('city').value; return mode() === 'delivery' && !!c && !!shop && !!shop.city && !sameArea(c, shop.city); } /* promo = { code, percent } once applied; gps = { lat, lng } */
+    function mode() { return document.querySelector('input[name=mode]:checked').value; }
+    function save() { S.set('cart', items); promo = null; document.getElementById('promoMsg').textContent = ''; draw(); }
+    function draw() {
+      items = cart();
+      var box = document.getElementById('items'), html = '';
+      items.forEach(function (x, i) {
+        html += '<div class="line"><span>' + esc(x.name) + (x.eco ? ' <span class="tag green">eco</span>' : '') + '<br><span class="muted">EGP ' + x.price + ' each</span></span>' +
+                '<span style="white-space:nowrap"><button class="btn light" style="padding:2px 12px" onclick="qty(' + i + ',-1)" aria-label="Less">&minus;</button> <b>' + x.qty + '</b> ' +
+                '<button class="btn light" style="padding:2px 12px" onclick="qty(' + i + ',1)" aria-label="More">+</button> ' +
+                '<button class="btn light" style="padding:4px 12px" onclick="del(' + i + ')">Remove</button></span></div>';
+      });
+      box.innerHTML = html;
+      document.getElementById('empty').style.display = items.length ? 'none' : 'block';
+      document.getElementById('checkout').style.display = items.length ? 'block' : 'none';
+      if (!items.length) { refresh(); return; }
+      var canPick = items[0].pickup;
+      if (!canPick && mode() === 'pickup') document.querySelector('input[name=mode][value=delivery]').checked = true;
+      document.getElementById('pickLabel').style.display = canPick ? 'inline' : 'none';
+      document.getElementById('pickNote').style.display = canPick ? 'none' : 'block';
+      document.getElementById('deliveryBox').style.display = mode() === 'delivery' ? 'block' : 'none';
+      /* pick-up: tell the customer where to go */
+      var pb = document.getElementById('pickupBox'); pb.style.display = mode() === 'pickup' && shop ? 'block' : 'none';
+      if (shop) {
+        document.getElementById('shopName').textContent = shop.name;
+        document.getElementById('shopAddr').textContent = (shop.address || 'Address not set. Ask the owner in chat.') + (shop.city ? ', ' + shop.city : '');
+        var mp = document.getElementById('shopMap'); mp.style.display = shop.address ? 'inline-block' : 'none';
+        mp.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((shop.address || '') + ' ' + (shop.city || ''));
+      }
+      var cm = document.getElementById('cityMsg'), far = farAway();
+      cm.style.display = far ? 'inline-block' : 'none';
+      cm.textContent = far ? shop.name + ' is in ' + shop.city + ' and cannot deliver to ' + document.getElementById('city').value + '.' + (canPick ? ' Choose pick-up instead.' : '') : '';
+      document.getElementById('placeBtn').disabled = far;
+      var sub = cartTotal(items), eco = 0, n = cartCount(items); items.forEach(function (x) { if (x.eco) eco += x.qty; });
+      var v = pickVehicle(+document.getElementById('dist').value, n);
+      document.getElementById('veh').textContent = 'Courier vehicle: ' + v + ' (EGP ' + FEES[v] + ')' + (gps ? ' · final fee is set by the server from your location' : '');
+      var canReward = ME2 && ME2.eco >= ECO_GOAL;
+      document.getElementById('rewardLabel').style.display = canReward ? 'block' : 'none';
+      var fee = mode() === 'delivery' ? FEES[v] : 0;
+      if (canReward && document.getElementById('reward').checked) fee = 0;
+      var disc = promo ? Math.floor(sub * promo.percent / 100) : 0;
+      document.getElementById('discLine').style.display = promo ? 'flex' : 'none';
+      if (promo) { document.getElementById('discCode').textContent = promo.code + ' (' + promo.percent + '%)'; document.getElementById('disc').textContent = '- EGP ' + disc; }
+      document.getElementById('sub').textContent = 'EGP ' + sub;
+      document.getElementById('fee').textContent = 'EGP ' + fee;
+      document.getElementById('tot').textContent = 'EGP ' + (sub - disc + fee);
+      document.getElementById('ecoNote').textContent = eco ? 'This order adds ' + eco + ' eco item(s) toward free delivery.' : '';
+      refresh();
+    }
+    function useLocation() {
+      var m = document.getElementById('gpsMsg');
+      if (!navigator.geolocation) { m.textContent = 'Your browser cannot share a location.'; return; }
+      m.textContent = 'Looking for you…';
+      navigator.geolocation.getCurrentPosition(function (p) { gps = { lat: p.coords.latitude, lng: p.coords.longitude }; m.textContent = 'Location saved for this order.'; draw(); },
+        function () { gps = null; m.textContent = 'Could not get your location. Choose the distance below instead.'; });
+    }
+    function applyPromo() {
+      var code = document.getElementById('promo').value.trim();
+      if (!code) { promo = null; document.getElementById('promoMsg').textContent = ''; return draw(); }
+      api('POST', '/api/promo/check', { business: items[0].biz, code: code, subtotal: cartTotal(items) }).then(function (r) {
+        promo = r; document.getElementById('promoMsg').textContent = r.percent + '% off applied.'; draw();
+      }).catch(function (e) { promo = null; document.getElementById('promoMsg').textContent = e.message; draw(); });
+    }
+    function qty(i, d) { items[i].qty += d; if (items[i].qty < 1) return del(i); if (items[i].qty > 20) { items[i].qty = 20; toast('You can order at most 20 of the same item.'); } save(); }
+    function del(i) { items.splice(i, 1); save(); }
+    function place() {
+      if (mode() === 'delivery' && !document.getElementById('city').value) { toast('Please choose your city.'); return; }
+      if (farAway()) { toast('This shop cannot deliver to your city.'); return; }
+      if (mode() === 'delivery' && !document.getElementById('addr').value.trim()) { toast('Please enter your delivery address.'); return; }
+      if (mode() === 'delivery') S.set('city', document.getElementById('city').value);
+      if (!document.getElementById('phone').value.trim()) { toast('Please enter your phone number.'); return; }
+      var btn = document.getElementById('placeBtn'); btn.disabled = true; /* no double orders from a double tap */
+      api('POST', '/api/orders', {
+        items: items.map(function (x) { return { id: x.id, qty: x.qty }; }), mode: mode(),
+        address: document.getElementById('addr').value, city: document.getElementById('city').value, distance: +document.getElementById('dist').value, lat: gps && gps.lat, lng: gps && gps.lng,
+        phone: document.getElementById('phone').value, pay: document.getElementById('pay').value, promo: promo && promo.code, reward: mode() === 'delivery' && document.getElementById('reward').checked
+      }).then(function () { S.set('cart', []); location.href = 'orders.html'; }).catch(function (e) { btn.disabled = false; fail(e); });
+    }
+    document.addEventListener('change', draw);
+    nav();
+    requireRole('buyer').then(function (u) {
+      ME2 = u; document.getElementById('phone').value = u.phone || '';
+      var c = S.get('city'); if (c) document.getElementById('city').value = c;
+      draw();
+      if (items.length) api('GET', '/api/businesses/' + items[0].biz).then(function (r) { shop = r.business; draw(); }).catch(function () {});
+    });
+  </script>
+  <!-- Chatling chatbot -->
+  <script> window.chtlConfig = { chatbotId: "6881957243" } </script>
+  <script async data-id="6881957243" id="chtl-script" type="text/javascript" src="https://chatling.ai/js/embed.js"></script>
+  <script src="instagram.js"></script>
+</body>
+</html>
