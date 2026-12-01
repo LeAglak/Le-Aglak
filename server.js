@@ -946,7 +946,7 @@ async function seed() {
   console.log('Demo data created. Logins (password demo1234): customer@demo.test, owner1@demo.test, courier@demo.test');
 }
 ensureAdmin().then(seed).then(() => {
-  if (require.main === module) server.listen(PORT, () => {
+  if (require.main === module) server.listen(PORT, '0.0.0.0', () => {
     console.log(`Le'Aglak running at http://localhost:${PORT}`);
     housekeeping(); setInterval(housekeeping, 5 * 60e3).unref();
   });
